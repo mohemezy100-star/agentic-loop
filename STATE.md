@@ -1,25 +1,31 @@
 # STATE
 
 ## Completed step
-04 — Universal `AGENTS.md`. Inputs verified: `docs/SPEC.md`, `docs/ARCH.md`, prior `STATE.md`, marker DONE 03 -> NEXT 04.
+05 — STATE compression protocol. Inputs verified: `AGENTS.md`, prior `STATE.md`, marker DONE 04 -> NEXT 05.
+
+## Progress ledger
+- 01 `docs/SPEC.md` 568/600 words, 8 features, 12 tests; initial STATE created; pushed `e240aa7`.
+- 02 `docs/ARCH.md` 21 files, layers 0-8, 0 cycle violations, 5,560/6,000 lines; pushed `6646203`.
+- 03 Scaffold: Cargo 2021, zero deps, unsafe forbidden, fmt/check green, run prints version; pushed `51181ee`.
+- 04 `AGENTS.md` 93/180 lines, 0 duplicate rules, 0 vendor syntax; pushed `9335e6e`.
+- 05 `docs/STATE_PROTOCOL.md` + this STATE rebuilt to the protocol template.
 
 ## Files changed
-- `AGENTS.md` (new)
-- `STATE.md` (updated)
+- `docs/STATE_PROTOCOL.md` (new)
+- `STATE.md` (rewritten to protocol template, steps 01-04 preserved in ledger)
 
 ## Decisions
-- Plain Markdown only, no vendor-specific syntax, so Codex, Claude Code, DeepSeek, Qoder, and unknown agents all read the same rules.
-- Sections: read-first, the PLAN->ACT->OBSERVE->VERIFY->COMPRESS loop, build, test, security, compression, delivery, when-unsure.
-- Hard rules carried from SPEC/ARCH: std-only, no unsafe/unwrap/panic, one SETTINGS block, layer discipline, approval for risky actions, STATE.md <=700 tokens, complete files only, no completion claim on a red gate.
+- STATE budget: 700 units estimated as bytes/4; over budget = failed gate.
+- Fixed template, one ledger line per step forever, references not copies, credentials never recorded even redacted.
+- Binding project rules stay in `AGENTS.md`/`docs/SPEC.md`/`docs/ARCH.md`, not repeated in STATE.
 
 ## Gate evidence
-- `AGENTS.md`: 93 lines (limit 180), counted with `wc -l`.
-- Script check: 37 rule bullets, 0 exact duplicates; 0 vendor-syntax hits (frontmatter, @-mentions, template braces, system tags).
-- All five required sections present (build, test, security, compression, delivery); `cargo check` still green.
+- STATE ~376/700 units (bytes/4); protocol+STATE 97/120 lines total.
+- Credential scan clean (no credential material; only commit hashes).
 
 ## Known risks
-- Rules are only as strong as each agent's obedience; the loop engine must enforce gates in code, not just in prose.
-- Adapter CLI flags differ per vendor/version; fake-executable contract tests come first.
+- Size estimate bytes/4 is approximate; keep headroom under 700.
+- Rules in prose bind only obedient agents; loop engine must enforce gates in code later.
 
 ## Next step
-05 — Next chained prompt (do not start until prompt 05 is given).
+06 — Next chained prompt (do not start until prompt 06 is given).
