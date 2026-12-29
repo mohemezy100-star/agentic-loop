@@ -5,7 +5,7 @@
 //! specification and its 12 acceptance tests live in `docs/SPEC.md`.
 //!
 //! Modules are registered here in the same step that creates them, in
-//! layer order (lowest first). Planned order: error, config, log, hash,
+//! layer order (lowest first). Planned order: error, config, log, json, hash,
 //! types, compress, state, policy, tools, provider, providers, verify,
 //! agent_loop, report, http, cli.
 
@@ -13,4 +13,5 @@
 
 pub mod config;
 pub mod error;
+pub mod json;
 pub mod log;
