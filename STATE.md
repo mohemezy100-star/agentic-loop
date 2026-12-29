@@ -15,7 +15,7 @@
 - "No errors/vulnerabilities" treated as measurable gates, not a guarantee.
 
 ## Gate evidence
-- `docs/SPEC.md`: 577 words (limit 600), counted with `wc -w`.
+- `docs/SPEC.md`: 568 words (limit 600), counted with `wc -w`.
 - 12 acceptance tests, each measurable; 8 features, each with a done criterion.
 - `STATE.md`: ~350 tokens by chars/4 estimate (limit 700).
 
