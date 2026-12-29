@@ -1,28 +1,28 @@
 # STATE
 
 ## Completed step
-01 — Product specification (initial STATE.md created in this step, per correction).
+02 — Architecture (`docs/ARCH.md`). Inputs verified: `docs/SPEC.md`, prior `STATE.md`, marker DONE 01 -> NEXT 02.
 
 ## Files changed
-- `docs/SPEC.md` (new)
-- `STATE.md` (new, this file)
+- `docs/ARCH.md` (new)
+- `STATE.md` (updated)
 
 ## Decisions
-- Rust 2021, std-only, zero crates; agents driven as local CLI subprocesses (Codex, DeepSeek, Claude Code, Qoder, generic adapter).
-- Full-stack = CLI + localhost web UI in one binary; no inbound network exposure, no direct HTTPS model APIs (no TLS in std).
-- Loop: PLAN -> ACT -> OBSERVE -> VERIFY -> COMPRESS with typed states; risky actions require approval; writes confined to workspace.
-- Compression keeps originals on disk; summaries carry path/line/hash references for byte-identical re-expansion.
-- "No errors/vulnerabilities" treated as measurable gates, not a guarantee.
+- One crate, one binary; `lib.rs` registers modules, `main.rs` only calls `cli::run`.
+- Strict downward layers 0-8: a module uses lower layers only, so cycles are impossible; `agent_loop` calls `provider`/`tools`, never the reverse.
+- One `Provider` trait; Codex/DeepSeek/Claude Code/Qoder/generic are thin files (80 lines max each) over a shared subprocess runner.
+- SHA-256 implemented in `hash.rs` (std has none) for compression references.
+- Tools always pass through `policy`; HTTP UI binds 127.0.0.1 only.
 
 ## Gate evidence
-- `docs/SPEC.md`: 568 words (limit 600), counted with `wc -w`.
-- 12 acceptance tests, each measurable; 8 features, each with a done criterion.
-- `STATE.md`: ~350 tokens by chars/4 estimate (limit 700).
+- Module table parsed by script: 21 files, total max 5,560 lines (limit 6,000).
+- Same script checked every dependency's layer < dependent's layer: 0 violations, no cycles.
+- Public APIs listed for settings, error, types, provider, policy, tools, compress, state, verify, agent_loop, report.
 
 ## Known risks
-- GitHub: repo created manually after connector creation was refused 403; step 01 files then pushed to `main` (commit `e240aa7`) and verified remotely — write access to this repo is proven.
-- Adapter CLIs differ per vendor/version; contract tests use fake executables first.
-- Std-only HTTP UI must stay localhost-only; no auth/TLS means never expose it.
+- Line budgets are targets, not yet code; step 03 skeleton must prove the split compiles.
+- Adapter CLI flags differ per vendor/version; contract tests with fake executables come first.
+- Std-only HTTP has no auth/TLS: localhost only, never expose.
 
 ## Next step
-02 — Architecture and project skeleton (do not start until prompt 02 is given).
+03 — Project skeleton that compiles (do not start until prompt 03 is given).
