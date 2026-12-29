@@ -1,0 +1,12 @@
+[package]
+name = "agentic-loop"
+version = "0.1.0"
+edition = "2021"
+description = "Full-stack agentic AI system in Rust above Codex, DeepSeek, Claude Code, Qoder, and other CLI agents"
+license = "MIT"
+
+# Std-only by design (docs/SPEC.md): this section stays empty forever.
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"

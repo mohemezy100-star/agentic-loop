@@ -1,28 +1,27 @@
 # STATE
 
 ## Completed step
-02 — Architecture (`docs/ARCH.md`). Inputs verified: `docs/SPEC.md`, prior `STATE.md`, marker DONE 01 -> NEXT 02.
+03 — Repository scaffold. Inputs verified: `docs/ARCH.md`, prior `STATE.md`, marker DONE 02 -> NEXT 03.
 
 ## Files changed
-- `docs/ARCH.md` (new)
+- `Cargo.toml`, `.gitignore`, `rustfmt.toml`, `src/main.rs`, `src/lib.rs` (new)
 - `STATE.md` (updated)
 
 ## Decisions
-- One crate, one binary; `lib.rs` registers modules, `main.rs` only calls `cli::run`.
-- Strict downward layers 0-8: a module uses lower layers only, so cycles are impossible; `agent_loop` calls `provider`/`tools`, never the reverse.
-- One `Provider` trait; Codex/DeepSeek/Claude Code/Qoder/generic are thin files (80 lines max each) over a shared subprocess runner.
-- SHA-256 implemented in `hash.rs` (std has none) for compression references.
-- Tools always pass through `policy`; HTTP UI binds 127.0.0.1 only.
+- Edition 2021, version 0.1.0, MIT, `[dependencies]` present but empty forever (std-only).
+- `unsafe_code = "forbid"` in `Cargo.toml` lints and `#![forbid(unsafe_code)]` in both crate roots.
+- `lib.rs` registers no modules yet — none exist; each module is registered in the step that creates it, in ARCH layer order (listed in the lib doc comment).
+- `main.rs` only prints name/version until `cli` exists; then it delegates to `cli::run`.
 
 ## Gate evidence
-- Module table parsed by script: 21 files, total max 5,560 lines (limit 6,000).
-- Same script checked every dependency's layer < dependent's layer: 0 violations, no cycles.
-- Public APIs listed for settings, error, types, provider, policy, tools, compress, state, verify, agent_loop, report.
+- `cargo fmt --check` clean; `cargo check` succeeds, zero warnings (cargo/rustc 1.100.1).
+- `cargo run` prints `agentic-loop 0.1.0`.
+- Zero dependencies in `Cargo.toml`; unsafe forbidden at lint and crate level.
 
 ## Known risks
-- Line budgets are targets, not yet code; step 03 skeleton must prove the split compiles.
-- Adapter CLI flags differ per vendor/version; contract tests with fake executables come first.
+- Scaffold only: no loop, providers, tools, or UI yet — SPEC features all still to build.
+- Adapter CLI flags differ per vendor/version; fake-executable contract tests come first.
 - Std-only HTTP has no auth/TLS: localhost only, never expose.
 
 ## Next step
-03 — Project skeleton that compiles (do not start until prompt 03 is given).
+04 — First modules per ARCH layers (do not start until prompt 04 is given).

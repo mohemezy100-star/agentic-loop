@@ -1,0 +1,12 @@
+# Rust build output
+/target
+**/*.rs.bk
+
+# Local run state and logs (STATE.md itself is tracked)
+/audit.log
+*.tmp
+
+# Editor / OS noise
+.vscode/
+.idea/
+.DS_Store

@@ -1,0 +1,3 @@
+# Formatting rules for every contributor; run `cargo fmt` before committing.
+edition = "2021"
+max_width = 100
