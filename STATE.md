@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-11 — `src/types.rs`. Inputs verified: `src/json.rs`, `STATE.md`, marker DONE 10 -> NEXT 11.
+12 — `src/budget.rs`. Inputs verified: `src/types.rs`, `src/config.rs`, `STATE.md`, marker DONE 11 -> NEXT 12.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` 568/600 words, 8 features, 12 tests; initial STATE created; pushed `e240aa7`.
@@ -14,14 +14,16 @@
 - 08 `src/log.rs` 146/160 lines, events capped 240 chars, 12 tests; pushed `509d284`.
 - 09 `src/json.rs` 420/420 lines, strict parser/serializer, depth 64, 2 MB cap, 17 tests; pushed `346ae3c`.
 - 10 `src/http_client.rs` 258/260 lines, curl no shell, TLS always on, 30s, 4 MB, 21 tests; pushed `afa5625`.
-- 11 `src/types.rs` 239/240 lines, Role/Message/ToolCall/ToolResult/PlanStep/RunStatus + JSON, 23 tests total pass.
+- 11 `src/types.rs` 239/240 lines, validated types + JSON, 23 tests; pushed `5cfafc3`.
+- 12 `src/budget.rs` 177/180 lines, tokens/cost/time/steps, 90% summary-only, 100% hard stop, 27 tests total pass.
 
 ## Files changed
-- `src/types.rs` (new), `src/lib.rs` (registers `types`)
+- `src/budget.rs` (new), `src/lib.rs` (registers `budget`, order deduped)
 - `STATE.md` (updated)
 
 ## Decisions
-- Types: private fields, validating constructors; `ToolResult` only from an existing `ToolCall` or JSON checked against known calls.
+- Budget: chars/4 tokens, micro-dollar cost, worst-dimension percent; 90% summary-only, 100% charge errors (hard stop).
+- Types: private fields; `ToolResult` only from an existing `ToolCall`.
 - HTTP via curl, no shell: https-only (http localhost), TLS 1.2+, headers in 0600 temp config, body on stdin.
 - JSON strict: duplicate keys/trailing commas/leading zeros/lone surrogates rejected; position-only errors.
 - Events `run=/step=/tool=/tokens=/ms=/ok=`, 240-char cap in `format()`.
@@ -30,12 +32,12 @@
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 23/23 pass.
-- Tests prove orphan tool-result JSON, empty id/name, non-object args, tool message without call all rejected; JSON roundtrips.
+- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 27/27 pass.
+- `cargo test budget` 5/5: estimates, 90% summary-only, 100% hard stop, step limit stop.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet; add in a docs step. Requires system curl at runtime; self-signed certs fail closed by design.
 
 ## Next step
-12 — Next chained prompt (do not start until prompt 12 is given).
+13 — Next chained prompt (do not start until prompt 13 is given).
