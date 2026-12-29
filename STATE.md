@@ -20,7 +20,7 @@
 - Binding project rules stay in `AGENTS.md`/`docs/SPEC.md`/`docs/ARCH.md`, not repeated in STATE.
 
 ## Gate evidence
-- STATE ~376/700 units (bytes/4); protocol+STATE 97/120 lines total.
+- STATE ~368/700 units (bytes/4); protocol+STATE 97/120 lines total.
 - Credential scan clean (no credential material; only commit hashes).
 
 ## Known risks
