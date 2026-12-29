@@ -20,7 +20,7 @@
 - `STATE.md`: ~350 tokens by chars/4 estimate (limit 700).
 
 ## Known risks
-- GitHub write access for `mohemezy100-star/agentic-loop` is unproven (earlier creation refused 403; repo created manually, README only). Push of these files not yet verified.
+- GitHub: repo created manually after connector creation was refused 403; step 01 files then pushed to `main` (commit `e240aa7`) and verified remotely — write access to this repo is proven.
 - Adapter CLIs differ per vendor/version; contract tests use fake executables first.
 - Std-only HTTP UI must stay localhost-only; no auth/TLS means never expose it.
 
