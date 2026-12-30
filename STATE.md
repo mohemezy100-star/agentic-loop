@@ -80,7 +80,7 @@
 - 74 src/bin/bench.rs 526073d.
 - 75 fmt/clippy/test ec41c61.
 - 76 cross-platform 2327963.
-- 77 run.sh + run.ps1, release + URL verified.
+- 77 run scripts verified.
 
 ## Files
 - run.sh, run.ps1 (new, first-run checks)
