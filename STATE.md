@@ -62,7 +62,7 @@
 
 ## Decisions
 - Prompt: role/directive/audience/input/output/constraints/gate/example, compressed context.
-- STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
+- STATE budget 700 units, one ledger line per step.
 
 ## Gate evidence
 - `cargo fmt --check` clean, full suite 126/126 pass.
