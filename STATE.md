@@ -9,11 +9,11 @@ sync, 90 clean clone release, 91 adversarial retest, 92 final audit.
 Next: 84 — persistence.
 
 ## Host Track
-Done: H01 host-agents layer abf87f8; H02 canonical AGENTS + thin adapters 5751844.
-Files: AGENTS.md (131 lines), CLAUDE.md, GEMINI.md, .github/muse-instructions.md, .cursor/rules/agentic-loop.mdc, agent/SYSTEM.md, STATE.md.
-Decisions: AGENTS.md is the only rule source; adapters are pointers + host invocation only; host provides model+execution.
-Gate: canonical rules once, adapter overlap with AGENTS = 0 lines, every adapter points to AGENTS.md+STATE.md, cargo check exit 0.
-Next: H03.
+Done: H01 host-agents layer abf87f8; H02 canonical AGENTS + adapters 5751844; H03 host CLI 1bf6c92.
+Files: src/host_cli.rs (365 lines), src/main.rs, src/lib.rs, STATE.md.
+Decisions: `host <cmd>` JSON stdin/stdout for compress/context/skeleton/index/rag/prompt/memory/state; no network/keys; workspace-confined paths.
+Gate: fmt/clippy/test exit 0, 271 passed; live `host compress` JSON ok; named JSON errors, traversal rejected.
+Next: H04.
 
 ## Risks
 Vendor smoke unrun; DNS rebinding until 85; ARCH sync until 89;
