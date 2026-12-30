@@ -66,8 +66,7 @@
 - `cargo test settings` pass; responses contain no full secret.
 
 ## Known risks
-- `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
-- New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
+- ARCH docs stale (settings.rs, new modules). Requires system curl.
 
 ## Next step
 49 — Next chained prompt (do not start until prompt 49 is given).
