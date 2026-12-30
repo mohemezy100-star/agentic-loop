@@ -66,6 +66,9 @@ impl Api {
         if path == "/api/login" && request.method == "POST" {
             return self.login(request);
         }
+        if path == "/" && request.method == "GET" {
+            return crate::frontend::index();
+        }
         if path != "/api/health" && !self.authorized(request) {
             return error(401, "unauthorized", "login required");
         }

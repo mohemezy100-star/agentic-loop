@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-43 — `src/auth.rs`. Inputs verified: `src/api.rs`, `STATE.md`, marker DONE 42 -> NEXT 43.
+44 — `src/frontend.rs`. Inputs verified: `src/api.rs`, `STATE.md`, marker DONE 43 -> NEXT 44.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -46,25 +46,26 @@
 - 40 `src/policy.rs` pushed `d7b2dbd`.
 - 41 `src/server.rs` pushed `da9f732`.
 - 42 `src/api.rs` pushed `79a71f7`.
-- 43 `src/auth.rs` 238/300 lines, hashed credentials/sessions wired into API, 116 tests pass.
+- 43 `src/auth.rs` pushed `0a064c3`.
+- 44 `src/frontend.rs` 177/700 lines, embedded offline dashboard, 118 tests pass.
 
 ## Files changed
-- `src/auth.rs` (new), `src/api.rs` (login+gate), `src/server.rs` (headers), `src/lib.rs`
+- `src/frontend.rs` (new), `src/api.rs` (GET /), `src/lib.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- Auth: salted iterated SHA-256, hashed expiring sessions, constant-time, HttpOnly+SameSite=Strict.
-- API: strict JSON, error envelope.
+- Frontend: embedded HTML/CSS/JS, no CDN, responsive, keyboard accessible, works offline.
+- Auth: hashed sessions, HttpOnly.
 - Secrets env-only, redacted.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 116/116 pass.
-- `cargo test auth` 2/2: SHA-256 vector, stolen DB no usable token, cookie flags.
+- `cargo fmt --check` clean, full suite 118/118 pass.
+- `cargo check` green; UI has no external URLs, loads from binary.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-44 — Next chained prompt (do not start until prompt 44 is given).
+45 — Next chained prompt (do not start until prompt 45 is given).

@@ -23,6 +23,7 @@ pub mod context;
 pub mod critic;
 pub mod error;
 pub mod executor;
+pub mod frontend;
 pub mod http_client;
 pub mod json;
 pub mod log;
