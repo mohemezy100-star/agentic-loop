@@ -1,19 +1,27 @@
 # STATE
 
 ## Main Queue
-Done through 83: 81 live providers 6d409cd, 82 scripted task
-b20a3b9, 83 CLI adapters e04a6b0. Full ledger: docs/LEDGER.md.
-Queue: 84 persistence, 85 SSRF pinning, 86 auth hardening,
-87 dashboard live stream, 88 reproducible bench, 89 ARCH/README
-sync, 90 clean clone release, 91 adversarial retest, 92 final audit.
-Next: 84 — persistence.
+Done through 84: 81 live providers 6d409cd, 82 scripted task
+b20a3b9, 83 CLI adapters e04a6b0, 84 persistence dba76bc.
+Full ledger: docs/LEDGER.md. Queue: 85 SSRF pinning, 86 auth
+hardening, 87 dashboard live stream, 88 reproducible bench,
+89 ARCH/README sync, 90 clean clone release, 91 adversarial
+retest, 92 final audit.
+Next: 85 — SSRF pinning.
+Files: src/persist.rs (311), tests/persistence.rs (173),
+src/api.rs, src/events.rs, src/tasks.rs, src/lib.rs, STATE.md.
+Decisions: versioned JSON `.agentic/state.json`, atomic tmp+rename,
+redact before write, no keys/passwords/tokens/sessions, corrupt
+fails closed preserving file, retention caps enforced.
+Gate: fmt/clippy/test exit 0, 289 passed; restart survival with
+stable IDs, no test secret on disk, traversal rejected.
 
 ## Host Track
-Done: H01 host-agents layer abf87f8; H02 canonical AGENTS + adapters 5751844; H03 host CLI 1bf6c92; H04 MCP stdio 3962423; H05 host configs 9bc29fb; H06 host install e325541; H07 host doctor f8d83d7; H08 host default c45f091; H09 host tests 75282e0; H10 0.2.0 Host-Agent Edition cc88981.
-Files: Cargo.toml/lock (0.2.0), README.md, CHANGELOG.md, docs/HOST_AGENTS.md, STATE.md.
-Decisions: 0.2.0 Host-Agent Edition; host default, serve optional; per-agent usage + gate table in docs/HOST_AGENTS.md.
-Gate: fmt/clippy/test exit 0, 283 passed; TODO comments 0; doctor ok:true 5/5; version prints 0.2.0.
-Next: HOST-AGENT COMPLETE. Resume Main Queue 84 only when user asks.
+Complete H01-H10, 0.2.0 Host-Agent Edition cc88981. Evidence:
+HOST SMOKE PASS; MCP initialize serverInfo agentic-loop 0.2.0
+protocol 2024-11-05; agentic_state_read isError false, STATE 319
+tokens; agentic_compress isError false.
+Next: HOST-AGENT COMPLETE.
 
 ## Risks
 Vendor smoke unrun; DNS rebinding until 85; ARCH sync until 89;
