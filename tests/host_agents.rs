@@ -285,3 +285,25 @@ fn protocol_version_supported_only() {
     assert!(bad.contains("unsupported protocolVersion"), "{bad}");
     assert!(!bad.contains("\"protocolVersion\":\"2099-01-01\""), "{bad}");
 }
+
+#[test]
+fn bounded_framing_cases() {
+    use agentic_loop::mcp::{read_frame, Frame, MAX_FRAME_BYTES};
+    // Exact limit accepted.
+    let exact = format!("{}\n", "x".repeat(MAX_FRAME_BYTES));
+    assert!(
+        matches!(read_frame(&mut exact.as_bytes()), Frame::Line(l) if l.len() == MAX_FRAME_BYTES)
+    );
+    // Oversized rejected, next request usable.
+    let mut input = format!("{}\n{{\"ok\":1}}\n", "x".repeat(MAX_FRAME_BYTES * 2));
+    let mut reader = input.as_bytes();
+    assert!(matches!(read_frame(&mut reader), Frame::Oversized));
+    assert!(matches!(read_frame(&mut reader), Frame::Line(l) if l == "{\"ok\":1}"));
+    input.clear();
+    // Invalid UTF-8.
+    let bad: &[u8] = &[0xff, 0xfe, b'\n'];
+    assert!(matches!(read_frame(&mut &bad[..]), Frame::InvalidUtf8));
+    // EOF without newline, and empty EOF.
+    assert!(matches!(read_frame(&mut "partial".as_bytes()), Frame::Line(l) if l == "partial"));
+    assert!(matches!(read_frame(&mut "".as_bytes()), Frame::Eof));
+}

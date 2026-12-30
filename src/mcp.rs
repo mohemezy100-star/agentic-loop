@@ -7,7 +7,7 @@
 //! errors, no network or API keys). The host provides model and
 //! execution; these tools only compute layer functions.
 
-use std::io::{BufRead, Write};
+use std::io::{Read, Write};
 use std::path::Path;
 
 use crate::json::{self, Value};
@@ -337,21 +337,85 @@ pub fn handle_line(line: &str, workspace: &Path) -> Option<String> {
     })
 }
 
-/// Stdio loop for `agentic-loop mcp`. Stdout: protocol only.
+pub const MAX_FRAME_BYTES: usize = crate::host_cli::MAX_INPUT_BYTES;
+
+pub enum Frame {
+    Line(String),
+    Oversized,
+    InvalidUtf8,
+    Eof,
+}
+
+/// Incremental bounded framing: never buffers past the limit,
+/// discards the rest of an oversized line in bounded chunks.
+pub fn read_frame<R: Read>(reader: &mut R) -> Frame {
+    let mut buf: Vec<u8> = Vec::new();
+    let mut oversized = false;
+    loop {
+        // Byte-wise over the caller BufReader: bounded, no line crossing.
+        let mut byte = [0u8; 1];
+        match reader.read(&mut byte) {
+            Ok(0) => {
+                if oversized {
+                    return Frame::Oversized;
+                }
+                if buf.is_empty() {
+                    return Frame::Eof;
+                }
+                return match String::from_utf8(buf) {
+                    Ok(line) => Frame::Line(line),
+                    Err(_) => Frame::InvalidUtf8,
+                };
+            }
+            Ok(_) => {
+                if byte[0] == b'\n' {
+                    if oversized {
+                        return Frame::Oversized;
+                    }
+                    return match String::from_utf8(buf) {
+                        Ok(line) => Frame::Line(line),
+                        Err(_) => Frame::InvalidUtf8,
+                    };
+                }
+                if !oversized {
+                    if buf.len() >= MAX_FRAME_BYTES {
+                        oversized = true;
+                        buf.clear();
+                        buf.shrink_to_fit();
+                    } else {
+                        buf.push(byte[0]);
+                    }
+                }
+            }
+            Err(_) => return Frame::Eof,
+        }
+    }
+}
+
+/// Stdio loop. Stdout: protocol only.
 pub fn run_stdio(workspace: &Path) -> i32 {
     eprintln!("{SERVER_NAME} mcp server on stdio");
     let stdin = std::io::stdin();
+    let mut reader = std::io::BufReader::new(stdin.lock());
     let mut stdout = std::io::stdout();
     let mut session = Session::default();
-    for line in stdin.lock().lines() {
-        let line = match line {
-            Ok(line) => line,
-            Err(_) => break,
+    loop {
+        let response = match read_frame(&mut reader) {
+            Frame::Eof => break,
+            Frame::Oversized => Some(error(
+                Value::Null,
+                -32600,
+                "request exceeds maximum frame size",
+            )),
+            Frame::InvalidUtf8 => Some(error(Value::Null, -32700, "invalid utf-8")),
+            Frame::Line(line) => {
+                if line.trim().is_empty() {
+                    continue;
+                }
+                handle_line_session(&line, workspace, &mut session)
+            }
         };
-        if line.trim().is_empty() {
-            continue;
-        }
-        if let Some(response) = handle_line_session(&line, workspace, &mut session) {
+        if let Some(response) = response {
             if writeln!(stdout, "{response}").is_err() || stdout.flush().is_err() {
                 return 1;
             }
