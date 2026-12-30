@@ -81,7 +81,7 @@
 - 75 fmt/clippy/test ec41c61.
 - 76 cross-platform 2327963.
 - 77 run scripts 1da2788.
-- 78 README.md 169/500 lines, commands tested.
+- 78 README.md verified.
 
 ## Files
 - README.md (complete, no placeholders)
