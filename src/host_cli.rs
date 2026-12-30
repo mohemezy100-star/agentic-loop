@@ -103,6 +103,20 @@ fn kind(name: &str) -> Result<Kind> {
     }
 }
 
+fn render_state(state_text: &str) -> String {
+    format!("# STATE\n\n{}\n", state_text.trim())
+}
+fn write_state_md(workspace: &Path, rendered: &str) -> Result<()> {
+    let root = workspace.canonicalize().map_err(Error::from)?;
+    let target = root.join("STATE.md");
+    if target.is_symlink() {
+        return Err(Error::Denied("STATE.md symlink refused".into()));
+    }
+    let tmp = root.join("STATE.md.tmp");
+    std::fs::write(&tmp, rendered).map_err(Error::from)?;
+    std::fs::rename(&tmp, &target).map_err(Error::from)?;
+    Ok(())
+}
 fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
     match command {
         "compress" => {
@@ -245,7 +259,23 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
             }
         }
         "state" => {
-            let state = read_workspace(workspace, "STATE.md")?;
+            let legacy = read_workspace(workspace, "STATE.md").unwrap_or_default();
+            let store = crate::persist::Store::open(workspace, ".agentic")?;
+            let (state, source, divergence, corrupt) = match store.load() {
+                Ok(snap) if !snap.state_text.is_empty() => {
+                    let rendered = render_state(&snap.state_text);
+                    let divergence = !snap.rendered_hash.is_empty()
+                        && format!("{:016x}", crate::error::action_hash(&legacy))
+                            != snap.rendered_hash;
+                    let _ = rendered;
+                    (snap.state_text, "persisted", divergence, false)
+                }
+                Ok(_) => (legacy.clone(), "legacy", false, false),
+                Err(_) => (legacy.clone(), "legacy-corrupt-json", false, true),
+            };
+            if state.is_empty() {
+                return Err(Error::Invalid("no state available".into()));
+            }
             let next: Vec<Value> = state
                 .lines()
                 .filter(|line| line.starts_with("Next:"))
@@ -255,6 +285,9 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
                 ("text", text(&state)),
                 ("tokens", num(estimate_tokens(&state))),
                 ("next", Value::Array(next)),
+                ("source", text(source)),
+                ("divergence", Value::Bool(divergence)),
+                ("corrupt_json", Value::Bool(corrupt)),
             ]))
         }
         "tool-output" => {
@@ -266,10 +299,17 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
             ]))
         }
         "state-write" => {
+            let raw = req_str(input, "text")?;
+            if raw.trim().is_empty() || raw.len() > crate::persist::MAX_STATE_BYTES {
+                return Err(Error::Invalid("invalid state text".into()));
+            }
             let store = crate::persist::Store::open(workspace, ".agentic")?;
-            let mut snap = store.load()?;
-            snap.state_text = req_str(input, "text")?.to_string();
+            let mut snap = store.load().unwrap_or_default();
+            snap.state_text = redact(raw);
+            let rendered = render_state(&snap.state_text);
+            snap.rendered_hash = format!("{:016x}", crate::error::action_hash(&rendered));
             store.save(&snap)?;
+            write_state_md(workspace, &rendered)?;
             Ok(obj(vec![("stored", Value::Bool(true))]))
         }
         "plan" | "gate" | "handoff" => {

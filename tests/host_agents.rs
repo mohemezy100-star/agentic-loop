@@ -16,3 +16,46 @@ fn host_smoke_state_and_compress() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn state_roundtrip_legacy_corrupt_divergence_redaction() {
+    use agentic_loop::host_cli::run;
+    let dir = std::env::temp_dir().join(format!("agentic-rt94-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("dir");
+    std::fs::write(dir.join("STATE.md"), "# STATE\nLEGACY\nNext: x\n").expect("legacy");
+    let (code, out) = run("state", &dir, "{}");
+    assert_eq!(code, 0);
+    assert!(out.contains("LEGACY") && out.contains("legacy"), "{out}");
+    let secret = ["sk", "fakesecret1234567890"].join("-");
+    let input = format!(r#"{{"text":"REVIEW-MARKER {secret}\nNext: 95"}}"#);
+    let (code, _) = run("state-write", &dir, &input);
+    assert_eq!(code, 0);
+    let (code, out) = run("state", &dir, "{}");
+    assert_eq!(code, 0);
+    assert!(
+        out.contains("REVIEW-MARKER") && !out.contains(&secret),
+        "{out}"
+    );
+    assert!(std::fs::read_to_string(dir.join("STATE.md"))
+        .expect("md")
+        .contains("REVIEW-MARKER"));
+    // Invalid write does not mutate.
+    let before = std::fs::read_to_string(dir.join("STATE.md")).expect("before");
+    let (code, _) = run("state-write", &dir, r#"{"text":"  "}"#);
+    assert_eq!(code, 2);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("STATE.md")).expect("after"),
+        before
+    );
+    // External edit divergence.
+    std::fs::write(dir.join("STATE.md"), "# STATE\nEXTERNAL\n").expect("external");
+    let (_, out) = run("state", &dir, "{}");
+    assert!(out.contains("\"divergence\":true"), "{out}");
+    // Corrupt JSON falls back to STATE.md, does not hide it.
+    std::fs::write(dir.join(".agentic/state.json"), "{bad").expect("corrupt");
+    let (code, out) = run("state", &dir, "{}");
+    assert_eq!(code, 0);
+    assert!(out.contains("EXTERNAL") && out.contains("corrupt"), "{out}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

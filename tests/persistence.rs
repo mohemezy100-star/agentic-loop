@@ -10,6 +10,7 @@ fn persist_roundtrip_redacts_and_corrupt_fails_closed() {
         .save(&Snapshot {
             state_text: format!("x {secret}"),
             memory: vec!["a".into()],
+            rendered_hash: String::new(),
         })
         .expect("save");
     let body = std::fs::read_to_string(store.file()).expect("read");

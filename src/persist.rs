@@ -15,6 +15,7 @@ pub const MAX_STATE_BYTES: usize = 1024 * 1024;
 pub struct Snapshot {
     pub state_text: String,
     pub memory: Vec<String>,
+    pub rendered_hash: String,
 }
 
 pub struct Store {
@@ -74,7 +75,16 @@ impl Store {
                 .collect(),
             _ => Vec::new(),
         };
-        Ok(Snapshot { state_text, memory })
+        let rendered_hash = root
+            .get("rendered_hash")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        Ok(Snapshot {
+            state_text,
+            memory,
+            rendered_hash,
+        })
     }
 
     pub fn save(&self, snapshot: &Snapshot) -> Result<()> {
@@ -83,6 +93,10 @@ impl Store {
             (
                 "state_text".into(),
                 Value::String(redact(&snapshot.state_text)),
+            ),
+            (
+                "rendered_hash".into(),
+                Value::String(snapshot.rendered_hash.clone()),
             ),
             (
                 "memory".into(),
