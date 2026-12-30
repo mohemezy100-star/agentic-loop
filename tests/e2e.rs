@@ -114,6 +114,7 @@ fn e2e_mock_project_full_loop_offline() {
         50,
     );
     assert!(summary.after_tokens <= summary.before_tokens);
+    let _ = std::fs::remove_dir_all(&workspace);
     let final_reply = mock.chat(&request).expect("mock final");
     assert!(final_reply.message.content().contains("delivered"));
 }

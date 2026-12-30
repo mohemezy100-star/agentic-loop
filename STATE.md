@@ -1,7 +1,7 @@
 # STATE
 
 ## Done
-79 — release docs. Inputs: README, gates, STATE.md, DONE 78 -> NEXT 79.
+80 — final audit. Inputs: release, STATE.md, tree, DONE 79 -> NEXT 80.
 
 ## Ledger
 - 01 SPEC.md e240aa7.
@@ -82,21 +82,22 @@
 - 76 cross-platform 2327963.
 - 77 run scripts 1da2788.
 - 78 README.md 4f1bcf5.
-- 79 RELEASE + CHANGELOG, gate defined.
+- 79 RELEASE + CHANGELOG de6f861.
+- 80 final audit: test/clippy/TODO gates pass.
 
 ## Files
-- docs/RELEASE.md, CHANGELOG.md
+- tests/e2e.rs cleanup fix
 - `STATE.md (updated)
 
 ## Decisions
-- 0.1.0 features/limits/risks listed honestly.
+- No completion claim lacks evidence.
 
 ## Gate
 - `cargo fmt --check` clean, full suite 151+101 pass.
-- Release blocked by tests/warnings/secrets/TODOs/docs.
+- test exit 0, clippy warnings 0, TODO count 0.
 
 ## Risks
 - ARCH stale; DNS TOCTOU.
 
 ## Next
-80 — Next chained prompt (do not start until prompt 80 is given).
+Complete — no next prompt; project delivered.
