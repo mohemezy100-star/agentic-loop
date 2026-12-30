@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-76 — cross-platform. Inputs: gates, source, STATE.md, DONE 75 -> NEXT 76.
+76 — cross-platform. Inputs: gates, STATE.md, DONE 75 -> NEXT 76.
 
 ## Progress ledger
 - 01 docs/SPEC.md e240aa7.
@@ -79,7 +79,7 @@
 - 73 tests/compression_golden.rs 0670de4.
 - 74 src/bin/bench.rs 526073d.
 - 75 fmt/clippy/test ec41c61.
-- 76 paths/spawn/endings/discovery audited.
+- 76 cross-platform audited.
 
 ## Files changed
 - cli_agents + tools/mod (paths, exe discovery)
