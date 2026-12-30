@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-60 — `src/project_gen.rs`. Inputs: agent_loop, planner, tools, `STATE.md`, marker DONE 59 -> NEXT 60.
+61 — `docs/THREAT_MODEL.md`. Inputs: tree through 60, `STATE.md`, marker DONE 60 -> NEXT 61.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` `e240aa7`.
@@ -63,22 +63,23 @@
 - 57 `src/testgen.rs` `659705f`.
 - 58 `src/review.rs` `ccb7571`.
 - 59 `src/refactor.rs` `740fba9`.
-- 60 `src/project_gen.rs` 225/380 lines, blueprint to project, 144 tests pass.
+- 60 `src/project_gen.rs` `3f5fea7`.
+- 61 `docs/THREAT_MODEL.md` 94/220 lines, STRIDE 36 threats, 144 tests pass.
 
 ## Files changed
-- `src/project_gen.rs` (new), `src/agent_loop.rs`, `src/lib.rs`
+- `docs/THREAT_MODEL.md` (new)
 - `STATE.md` (updated)
 
 ## Decisions
-- Project gen: ordered complete files; loop runs blueprint plan.
+- Threats: mitigation + named test + owner per row; script-verified.
 - STATE budget 700 units, one ledger line per step.
 
 ## Gate evidence
 - `cargo fmt --check` clean, full suite 144/144 pass.
-- `cargo check` green; no partial snippets in generated projects.
+- Gate: 36 rows, 27 named tests all exist; no generic warnings.
 
 ## Known risks
 - ARCH stale; curl required.
 
 ## Next step
-61 — Next chained prompt (do not start until prompt 61 is given).
+62 — Next chained prompt (do not start until prompt 62 is given).
