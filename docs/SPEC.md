@@ -33,6 +33,8 @@ Rust 2021, std-only, zero crates. No `unsafe`/`unwrap`/`panic` in production. On
 11. Kill during step 2 of 3, restart: step 1 is not repeated and the run completes.
 12. Final delivery report lists all 12 tests with pass/fail; delivery with any red gate exits non-zero.
 
+Scripted mock task evidence (`tests/scripted_task.rs`) proves the loop phases on a deterministic task; it is not real model autonomy.
+
 ## Delivery checklist
 - [ ] All 12 acceptance tests pass and are quoted in the report.
 - [ ] `STATE.md` <=700 tokens, next step named.

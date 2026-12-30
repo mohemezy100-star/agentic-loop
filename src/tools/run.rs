@@ -8,7 +8,7 @@
 use std::ffi::OsString;
 
 use crate::cli_agents::discover_in;
-use crate::cli_runner::{run_agent_timeout, RunOutput, TIMEOUT_SECS};
+use crate::cli_runner::{run_agent_in, RunOutput, TIMEOUT_SECS};
 use crate::error::{Error, Result};
 use crate::json::Value;
 use crate::planner::Risk;
@@ -77,6 +77,11 @@ pub fn validate(program: &str, args: &[&str], configured: &[&str]) -> Result<()>
 
 /// Run one allowlisted command in the current directory.
 pub fn run(program: &str, args: &[&str]) -> Result<RunOutput> {
+    run_in(std::path::Path::new("."), program, args)
+}
+
+/// Run one allowlisted command inside `workspace`.
+pub fn run_in(workspace: &std::path::Path, program: &str, args: &[&str]) -> Result<RunOutput> {
     let configured = configured_test_commands();
     let configured_refs: Vec<&str> = configured.iter().map(String::as_str).collect();
     validate(program, args, &configured_refs)?;
@@ -86,12 +91,13 @@ pub fn run(program: &str, args: &[&str]) -> Result<RunOutput> {
         .iter()
         .find(|agent| agent.name == program && agent.available)
         .ok_or_else(|| Error::Blocked(format!("program not found: {program}")))?;
-    run_agent_timeout(
+    run_agent_in(
         agent,
         &[program],
         args,
         "",
         std::time::Duration::from_secs(TIMEOUT_SECS),
+        Some(workspace),
     )
 }
 

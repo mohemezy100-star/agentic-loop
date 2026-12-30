@@ -147,6 +147,7 @@ cargo fmt --check                     # formatting gate
 cargo clippy --all-targets -- -D warnings
 cargo test                            # full suite
 cargo test e2e                        # offline mock full loop
+cargo test --test scripted_task       # scripted mock task, not real model autonomy
 cargo test compression_golden -- --nocapture
 cargo tree --offline                  # exactly one package
 curl http://127.0.0.1:8787/health

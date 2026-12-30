@@ -14,10 +14,13 @@ use crate::budget::{estimate_tokens, Budget, Mode};
 use crate::compress::compress;
 use crate::critic::{action_hash, critique, ActionRecord, Decision};
 use crate::error::Error;
+use crate::events::EventLog;
 use crate::executor::{execute_step, ToolDispatcher};
 use crate::json::Value;
-use crate::planner::Plan;
+use crate::planner::{parse_plan, plan_prompt, Plan};
 use crate::project_gen::{plan as blueprint_plan, Blueprint};
+use crate::provider::{ChatRequest, Provider};
+use crate::types::{Message, Role};
 use crate::verifier::verify_step;
 
 // ============================ SETTINGS ============================
@@ -35,6 +38,7 @@ pub enum StopReason {
     Cancelled,
     CriticStop,
     MaxIterations,
+    Incomplete,
 }
 
 #[derive(Debug, Clone)]
@@ -158,6 +162,192 @@ fn exit_code(output: &str) -> Option<i32> {
         .take_while(|ch| ch.is_ascii_digit() || *ch == '-')
         .collect();
     digits.parse().ok()
+}
+
+/// Highest-level task entry: provider plans, then each provider tool
+/// call acts through the executor/dispatcher, is observed, verified
+/// from evidence, and compressed into the running log. Success is
+/// reported only after a verification command passes (exit 0) and
+/// the provider then finishes. Events record every phase.
+#[allow(clippy::too_many_arguments)]
+pub fn run_task(
+    goal: &str,
+    provider: &mut dyn Provider,
+    dispatcher: &mut dyn ToolDispatcher,
+    budget: &mut Budget,
+    cancel: &AtomicBool,
+    approved: bool,
+    events: &mut EventLog,
+    run_id: &str,
+) -> LoopReport {
+    let mut log = format!("goal: {goal}\n");
+    let mut iterations = 0usize;
+    let mut verified = false;
+    let finish = |stop, iterations, verified, log: &str| LoopReport {
+        stop,
+        iterations,
+        steps_verified: usize::from(verified),
+        summary: format!(
+            "{}: {}",
+            if stop == StopReason::VerifiedComplete {
+                "complete"
+            } else {
+                "incomplete"
+            },
+            compress(log, LOG_BUDGET_TOKENS).text
+        ),
+    };
+    let plan_request = ChatRequest::new(vec![
+        match Message::new(Role::User, &plan_prompt(goal, "")) {
+            Ok(message) => message,
+            Err(_) => return finish(StopReason::Incomplete, 0, false, &log),
+        },
+    ]);
+    let plan_reply = match provider.chat(&plan_request) {
+        Ok(reply) => reply,
+        Err(error) => {
+            events.record(run_id, "plan", &format!("failed: {error}"));
+            return finish(StopReason::Incomplete, 0, false, &log);
+        }
+    };
+    let _ = budget.charge(
+        plan_reply.usage.input_tokens,
+        plan_reply.usage.output_tokens,
+    );
+    let plan = match parse_plan(plan_reply.message.content()) {
+        Ok(plan) => plan,
+        Err(error) => {
+            events.record(run_id, "plan", &format!("invalid: {error}"));
+            return finish(StopReason::Incomplete, 0, false, &log);
+        }
+    };
+    events.record(
+        run_id,
+        "plan",
+        &format!("{} step(s): {}", plan.steps.len(), plan.goal),
+    );
+    let mut history: Vec<ActionRecord> = Vec::new();
+    loop {
+        if iterations >= MAX_ITERATIONS {
+            return finish(StopReason::MaxIterations, iterations, verified, &log);
+        }
+        if cancel.load(Ordering::Relaxed) {
+            return finish(StopReason::Cancelled, iterations, verified, &log);
+        }
+        // Repeated identical actions stall: critic limit, not success.
+        if critique(&history, &plan).decision == Decision::AskApproval {
+            log.push_str("critic: repeated action limit\n");
+            return finish(StopReason::CriticStop, iterations, verified, &log);
+        }
+        let context = compress(&log, LOG_BUDGET_TOKENS).text;
+        let request = ChatRequest::new(vec![match Message::new(
+            Role::User,
+            &format!("Goal: {goal}\nContext:\n{context}\nNext tool call or final answer."),
+        ) {
+            Ok(message) => message,
+            Err(_) => return finish(StopReason::Incomplete, iterations, verified, &log),
+        }]);
+        let reply = match provider.chat(&request) {
+            Ok(reply) => reply,
+            Err(error) => {
+                events.record(run_id, "observe", &format!("provider error: {error}"));
+                log.push_str(&format!("provider error: {error}\n"));
+                return finish(StopReason::Incomplete, iterations, verified, &log);
+            }
+        };
+        if budget
+            .charge(reply.usage.input_tokens, reply.usage.output_tokens)
+            .is_err()
+        {
+            return finish(StopReason::BudgetExhausted, iterations, verified, &log);
+        }
+        if reply.tool_calls.is_empty() {
+            events.record(run_id, "compress", &compress(&log, LOG_BUDGET_TOKENS).text);
+            let stop = if verified {
+                StopReason::VerifiedComplete
+            } else {
+                StopReason::Incomplete
+            };
+            return finish(stop, iterations, verified, &log);
+        }
+        for call in &reply.tool_calls {
+            iterations += 1;
+            events.record(
+                run_id,
+                "act",
+                &format!(
+                    "{} {}",
+                    call.name(),
+                    crate::json::stringify(call.args()).unwrap_or_default()
+                ),
+            );
+            history.push(ActionRecord {
+                hash: action_hash(&format!(
+                    "{} {}",
+                    call.name(),
+                    crate::json::stringify(call.args()).unwrap_or_default()
+                )),
+                ok: false,
+                changed: false,
+            });
+            let outcome = execute_step(
+                &plan,
+                0,
+                call.name(),
+                call.args().clone(),
+                approved,
+                dispatcher,
+            );
+            let outcome = match outcome {
+                Ok(outcome) => outcome,
+                Err(Error::Denied(message)) => {
+                    events.record(run_id, "observe", &format!("denied: {message}"));
+                    log.push_str(&format!("{} denied: {message}\n", call.name()));
+                    continue;
+                }
+                Err(error) => {
+                    events.record(run_id, "observe", &format!("error: {error}"));
+                    log.push_str(&format!("{} error: {error}\n", call.name()));
+                    continue;
+                }
+            };
+            if let Some(record) = history.last_mut() {
+                record.ok = outcome.ok;
+                record.changed = !outcome.changed_paths.is_empty();
+            }
+            events.record(
+                run_id,
+                "observe",
+                &format!(
+                    "{} ok={} {}",
+                    call.name(),
+                    outcome.ok,
+                    outcome.output.lines().next().unwrap_or("")
+                ),
+            );
+            log.push_str(&format!(
+                "{} ok={}\n{}\n",
+                call.name(),
+                outcome.ok,
+                outcome.output
+            ));
+            if call.name() == "run_command" {
+                let verdict = verify_step(&outcome, &[], exit_code(&outcome.output), &[]);
+                verified = verdict.passed;
+                events.record(
+                    run_id,
+                    "verify",
+                    &format!(
+                        "passed={} failures={}",
+                        verdict.passed,
+                        verdict.failures().join(",")
+                    ),
+                );
+                log.push_str(&format!("verify passed={}\n", verdict.passed));
+            }
+            log = compress(&log, LOG_BUDGET_TOKENS).text;
+        }
+    }
 }
 
 #[cfg(test)]

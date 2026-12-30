@@ -51,6 +51,18 @@ pub fn run_agent_timeout(
     prompt: &str,
     timeout: Duration,
 ) -> Result<RunOutput> {
+    run_agent_in(agent, approved, args, prompt, timeout, None)
+}
+
+/// Same as [`run_agent_timeout`], in an explicit working directory.
+pub fn run_agent_in(
+    agent: &AgentInfo,
+    approved: &[&str],
+    args: &[&str],
+    prompt: &str,
+    timeout: Duration,
+    cwd: Option<&std::path::Path>,
+) -> Result<RunOutput> {
     if !approved.contains(&agent.name.as_str()) {
         return Err(Error::Denied(format!(
             "agent {} is not approved to run",
@@ -66,7 +78,11 @@ pub fn run_agent_timeout(
             )))
         }
     };
-    let mut child = Command::new(&path)
+    let mut command = Command::new(&path);
+    if let Some(cwd) = cwd {
+        command.current_dir(cwd);
+    }
+    let mut child = command
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

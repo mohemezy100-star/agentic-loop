@@ -230,6 +230,80 @@ pub fn builtin_registry() -> Registry {
     registry
 }
 
+/// Built-in tools bound to one workspace: file tools are confined to
+/// it and commands run inside it, under the same policy/validation.
+pub struct WorkspaceRegistry {
+    workspace: std::path::PathBuf,
+    inner: Registry,
+}
+
+pub fn workspace_registry(workspace: &std::path::Path) -> WorkspaceRegistry {
+    WorkspaceRegistry {
+        workspace: workspace.to_path_buf(),
+        inner: builtin_registry(),
+    }
+}
+
+impl ToolDispatcher for WorkspaceRegistry {
+    fn dispatch(&mut self, call: &ToolCall) -> Result<ToolResult> {
+        let spec = match self.inner.spec(call.name()) {
+            Some(spec) => *spec,
+            None => return self.inner.dispatch(call),
+        };
+        let detail = crate::json::stringify(call.args()).unwrap_or_default();
+        match classify(call.name(), &detail) {
+            Decision::Deny => return Ok(ToolResult::new(call, false, "policy: action denied")),
+            Decision::Approve
+                if !matches!(call.args().get("approved"), Some(Value::Bool(true))) =>
+            {
+                return Ok(ToolResult::new(
+                    call,
+                    false,
+                    "policy: action requires approval",
+                ))
+            }
+            _ => {}
+        }
+        if let Err(error) = validate(&spec, call.args()) {
+            return Ok(ToolResult::new(call, false, &format!("{error}")));
+        }
+        let args = call.args();
+        let text = |name: &str| args.get(name).and_then(Value::as_str).unwrap_or("");
+        let result = match call.name() {
+            "read_file" => read::read_range(&self.workspace, text("path"), 1, 500),
+            "write_file" => write::write_file(&self.workspace, text("path"), text("content")),
+            "patch_file" => {
+                write::patch_file(&self.workspace, text("path"), text("old"), text("new"))
+            }
+            "search" => search::search(&self.workspace, text("query")).map(|matches| {
+                matches
+                    .iter()
+                    .map(|found| found.render())
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            }),
+            "run_command" => {
+                let argv: Vec<String> = match args.get("args") {
+                    Some(Value::Array(items)) => items
+                        .iter()
+                        .filter_map(|item| item.as_str().map(str::to_string))
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                let refs: Vec<&str> = argv.iter().map(String::as_str).collect();
+                run::run_in(&self.workspace, text("program"), &refs).map(|output| {
+                    format!("exit={}\n{}", output.exit_code.unwrap_or(-1), output.output)
+                })
+            }
+            _ => return self.inner.dispatch(call),
+        };
+        match result {
+            Ok(output) => Ok(ToolResult::new(call, true, &output)),
+            Err(error) => Ok(ToolResult::new(call, false, &format!("{error}"))),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
