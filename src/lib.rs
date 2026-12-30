@@ -14,6 +14,7 @@
 pub mod agent_loop;
 pub mod budget;
 pub mod cli_agents;
+pub mod cli_runner;
 pub mod compress;
 pub mod config;
 pub mod context;

@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-25 — `src/cli_agents.rs`. Inputs verified: `src/config.rs`, `STATE.md`, marker DONE 24 -> NEXT 25.
+26 — `src/cli_runner.rs`. Inputs verified: `src/cli_agents.rs`, `src/tool_output.rs`, `STATE.md`, marker DONE 25 -> NEXT 26.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -28,20 +28,21 @@
 - 22 `src/providers/openai_compat.rs` pushed `7d015bf`.
 - 23 `src/providers/anthropic.rs` pushed `9c1cb8a`.
 - 24 `src/providers/ollama.rs` pushed `5518390`.
-- 25 `src/cli_agents.rs` 151/220 lines, PATH discovery without executing, 70 tests pass.
+- 25 `src/cli_agents.rs` pushed `b3cb3af`.
+- 26 `src/cli_runner.rs` 204/300 lines, approved agents argv+stdin no shell, 120s/1MB caps, 73 tests pass.
 
 ## Files changed
-- `src/cli_agents.rs` (new), `src/lib.rs` (registers `cli_agents`)
+- `src/cli_runner.rs` (new), `src/lib.rs` (registers `cli_runner`)
 - `STATE.md` (updated)
 
 ## Decisions
-- CLI agents: Codex/Claude/Qoder + `AGENTIC_CLI_AGENTS` discovered by stat only, never executed; name/path/availability.
+- CLI runner: approved+available only, argv array + stdin prompt, no shell, 120s timeout, 1MB cap, compressed output.
+- CLI discovery: stat only, never executed.
 - Ollama: loopback only by default.
 - Anthropic: tool_use -> ToolCall, 30s timeout.
 - OpenAI-compat: base URL+model switch; strict JSON.
 - Provider: same `ChatResponse`, normalized errors.
 - Loop: budget+cancel every iteration; verified-only completion.
-- Critic: 3 identical hashes -> approval; unsafe -> stop.
 - Tool output cap 120 lines; compress verbatim/fact-scored; context priority rules>state>code>recent>old.
 - Budget chars/4, 90% summary-only, 100% hard stop; types private fields.
 - HTTP via curl no shell, https-only/TLS 1.2+; JSON strict; log events capped 240 chars.
@@ -50,12 +51,12 @@
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 70/70 pass.
-- `cargo test cli_agents` 2/2: fake codex found, marker proves never executed; missing -> unavailable.
+- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 73/73 pass.
+- `cargo test cli_runner` 3/3: metacharacters inert (marker absent), unapproved denied, timeout kills.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-26 — Next chained prompt (do not start until prompt 26 is given).
+27 — Next chained prompt (do not start until prompt 27 is given).
