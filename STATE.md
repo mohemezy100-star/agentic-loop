@@ -1,23 +1,26 @@
 # STATE
 
 ## Main Queue
-Done through 86: 81 live providers 6d409cd, 82 scripted task
-b20a3b9, 83 CLI adapters e04a6b0, 84 persistence dba76bc, 85 SSRF pinning 93e43f9, 86 auth hardening fa81072.
-Full ledger: docs/LEDGER.md. Queue: hardening, 87 dashboard live stream, 88 reproducible bench,
+Done through 87: 81 live providers 6d409cd, 82 scripted task
+b20a3b9, 83 CLI adapters e04a6b0, 84 persistence dba76bc, 85 SSRF pinning 93e43f9, 86 auth hardening fa81072, 87 dashboard live stream add10d6.
+Full ledger: docs/LEDGER.md. Queue: 88 reproducible bench,
 89 ARCH/README sync, 90 clean clone release, 91 adversarial
 retest, 92 final audit.
-Next: 87 — dashboard live stream.
-Files: src/auth.rs, src/api.rs, src/main.rs, src/frontend.rs,
-Cargo.toml, tests/auth_hardening.rs, tests/live_providers.rs.
-Decisions: loopback Host allowlist, cross-site mutation rejected,
-X-Agentic-Request + per-session CSRF, PBKDF2-HMAC-SHA256 600k,
-throttling/backoff, 256-bit hashed sessions idle 30m/abs 8h,
-env key bound to canonical host; custom host + key need both
-opt-ins (AGENTIC_ALLOW_CUSTOM_PROVIDER_URL / _KEY_TO_CUSTOM_HOST).
-Gate: fmt/clippy/test exit 0, 297 passed; rebinding/cross-site/
-missing-header, generic login, throttle recovery, PBKDF2 vector,
-weak password, cookie/rotation/expiry/logout, headers, key
-stripping all proved offline.
+Next: 88 — reproducible bench.
+Files: src/events.rs, src/server.rs, src/api.rs, src/frontend.rs,
+src/persist.rs, tests/dashboard_stream.rs, tests/persistence.rs,
+STATE.md.
+Decisions: GET /api/stream SSE retry 3000, heartbeat 15s, global
+monotonic seq persisted across restart, snapshot then deltas,
+Last-Event-ID replay or explicit resync, max 8 clients, bounded
+128-frame queues, slow client disconnected, progress coalesced
+100ms, step 86 boundary preserved, no query tokens.
+Gate: fmt/clippy/test exit 0, 304 passed; framing/heartbeat,
+resume no duplicates, resync, restart monotonic, auth/host/origin/
+query-token, slow-client bound, max clients, cleanup, CR/LF
+injection, no secret, EventSource+polling+textContent proved.
+Step 86 Cargo.toml added [profile.test] opt-level=2 only (PBKDF2
+test speed); no new dependencies, [dependencies] still empty.
 
 ## Host Track
 Complete H01-H10, 0.2.0 Host-Agent Edition cc88981. Evidence:
