@@ -43,7 +43,7 @@ const HELP: &str = "agentic-loop — host layer first (no keys, no network)\n\
   install <target> [--agents a,b] [--dry-run]\n\
   doctor [target]       JSON host-integration checks with exact fixes\n\
   run <goal>            plan with the loop planner\n\
-  serve [port]          OPTIONAL dashboard + API + providers + auth\n\
+  bench [--quick|--full] [--json] [--check <baseline>]\n  serve [port]          OPTIONAL dashboard + API + providers + auth\n\
   version\n\
 Host agent provides model and execution; see AGENTS.md + STATE.md.\n";
 
@@ -63,6 +63,7 @@ fn main() {
         }
         Some("install") => std::process::exit(host_install::run_cli(&args[1..])),
         Some("doctor") => std::process::exit(host_doctor::run_cli(&args[1..])),
+        Some("bench") => std::process::exit(agentic_loop::bench::run_cli(&args[1..])),
         Some("serve") => serve(
             args.get(1)
                 .and_then(|port| port.parse().ok())
