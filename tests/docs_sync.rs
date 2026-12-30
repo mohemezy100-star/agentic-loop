@@ -41,12 +41,20 @@ fn metadata_and_state_are_current() {
             .count(),
         1
     );
-    assert!(state.contains("Done through 100"));
-    assert!(state.contains("Next: 101 host compatibility"));
+    assert!(state.contains("Done through 101"));
+    assert!(state.contains("Next: 102 clean clone rebuild"));
 }
 
 #[test]
 fn license_matches_cargo() {
     assert!(include_str!("../LICENSE").starts_with("MIT License"));
     assert!(include_str!("../Cargo.toml").contains("license = \"MIT\""));
+}
+
+#[test]
+fn hosts_matrix_honest() {
+    let h = include_str!("../docs/HOSTS.md");
+    assert!(h.contains("Generic MCP stdio host | VERIFIED"));
+    assert!(h.contains("Codex | NOT VERIFIED"));
+    assert!(h.contains("cannot force a host"));
 }

@@ -1,0 +1,19 @@
+# Host compatibility (0.3.0 Host-Only Edition)
+
+| Host | Status | Evidence |
+|---|---|---|
+| Generic MCP stdio host | VERIFIED | initialize, tools/list 14 tools, state_write, restart, state_read, plan, gate, handoff in temp dir, exit 0 |
+| Codex | NOT VERIFIED | not launched/configured in this environment |
+| Claude Code | NOT VERIFIED | not launched/configured in this environment |
+| DeepSeek-based hosts | NOT VERIFIED | not launched/configured in this environment |
+
+Generic MCP example (verified transport):
+```json
+{"mcpServers":{"agentic-loop":{"command":"/path/to/agentic-loop","args":[]}}}
+```
+Named-host examples in README are unverified configuration syntax, not compatibility claims.
+Not compatible with every agent is claimed.
+
+The host owns reasoning, editing, shell, approvals, and provider access.
+agentic-loop cannot force a host to follow gate or handoff.
+License: MIT. Publish BLOCKED only by owner tag/publish authorization.
