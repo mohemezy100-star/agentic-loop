@@ -86,6 +86,28 @@ impl EventLog {
         out
     }
 
+    /// Restore persisted events, keeping IDs and the next-ID counter.
+    pub fn restore(&mut self, events: &[Event]) {
+        for event in events {
+            let next = self.next_id.entry(event.run_id.clone()).or_insert(1);
+            *next = (*next).max(event.id + 1);
+            let ring = self.runs.entry(event.run_id.clone()).or_default();
+            ring.push_back(event.clone());
+            while ring.len() > MAX_EVENTS_PER_RUN {
+                ring.pop_front();
+            }
+        }
+    }
+
+    /// All retained events, run by run, oldest first.
+    pub fn all(&self) -> Vec<Event> {
+        let mut runs: Vec<&String> = self.runs.keys().collect();
+        runs.sort();
+        runs.iter()
+            .flat_map(|run| self.runs[*run].iter().cloned())
+            .collect()
+    }
+
     pub fn len(&self, run_id: &str) -> usize {
         self.runs.get(run_id).map(|ring| ring.len()).unwrap_or(0)
     }

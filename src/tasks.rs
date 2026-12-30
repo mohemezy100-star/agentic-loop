@@ -37,7 +37,7 @@ impl Status {
             Status::Done => "done",
         }
     }
-    fn from_str(text: &str) -> Status {
+    pub fn from_persisted(text: &str) -> Status {
         match text {
             "running" => Status::Running,
             "cancelled" => Status::Cancelled,
@@ -223,7 +223,7 @@ fn task_from_json(value: &Value) -> Option<Task> {
         goal: value.get("goal")?.as_str()?.to_string(),
         verified_steps: number("verified_steps"),
         total_steps: number("total_steps"),
-        status: Status::from_str(value.get("status")?.as_str()?),
+        status: Status::from_persisted(value.get("status")?.as_str()?),
         updated: number("updated") as u64,
     })
 }

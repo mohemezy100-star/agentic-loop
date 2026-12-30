@@ -38,6 +38,7 @@ pub mod limits;
 pub mod log;
 pub mod mcp;
 pub mod memory;
+pub mod persist;
 pub mod planner;
 pub mod policy;
 pub mod project_gen;

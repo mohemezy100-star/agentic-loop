@@ -94,10 +94,29 @@ pub struct Api {
     metrics: Mutex<Metrics>,
     provider: Mutex<ProviderSettings>,
     events: Mutex<crate::events::EventLog>,
+    persist: Option<crate::persist::Store>,
 }
 
 impl Api {
     pub fn new(tasks_file: &Path, workspace: &Path) -> Api {
+        // Persistence (step 84): restore settings + events. Corrupt
+        // data fails closed: saving is disabled, file preserved.
+        let store = crate::persist::Store::open(workspace, crate::persist::DATA_DIR).ok();
+        let loaded = store.as_ref().and_then(|store| store.load().ok());
+        let persist = if loaded.is_some() { store } else { None };
+        let mut provider = ProviderSettings::default();
+        let mut events = crate::events::EventLog::new();
+        if let Some(snapshot) = &loaded {
+            provider = ProviderSettings {
+                provider: snapshot.settings.provider.clone(),
+                base_url: snapshot.settings.base_url.clone(),
+                model: snapshot.settings.model.clone(),
+                temperature: snapshot.settings.temperature,
+                budget_micros: snapshot.settings.budget_micros,
+                key_env: snapshot.settings.key_env.clone(),
+            };
+            events.restore(&snapshot.events);
+        }
         Api {
             tasks: Tasks::new(tasks_file),
             workspace: workspace.to_path_buf(),
@@ -105,9 +124,34 @@ impl Api {
             auth: Mutex::new(None),
             counter: AtomicUsize::new(1),
             metrics: Mutex::new(Metrics::default()),
-            provider: Mutex::new(ProviderSettings::default()),
-            events: Mutex::new(crate::events::EventLog::new()),
+            provider: Mutex::new(provider),
+            events: Mutex::new(events),
+            persist,
         }
+    }
+
+    /// Persist memory/tasks/events/non-secret settings. No secrets,
+    /// no sessions. Disabled when stored data was corrupt.
+    fn persist_snapshot(&self) {
+        let Some(store) = &self.persist else { return };
+        let settings = self.provider.lock().unwrap_or_else(|e| e.into_inner());
+        let snapshot = crate::persist::Snapshot {
+            memory: crate::memory::Memory::new(&self.workspace.join(crate::memory::DEFAULT_FILE))
+                .load()
+                .unwrap_or_default(),
+            tasks: self.tasks.load().unwrap_or_default(),
+            events: self.events.lock().unwrap_or_else(|e| e.into_inner()).all(),
+            settings: crate::persist::Settings {
+                provider: settings.provider.clone(),
+                base_url: settings.base_url.clone(),
+                model: settings.model.clone(),
+                temperature: settings.temperature,
+                budget_micros: settings.budget_micros,
+                key_env: settings.key_env.clone(),
+            },
+        };
+        drop(settings);
+        let _ = store.save(&snapshot);
     }
 
     /// Require login for every route except health and login.
@@ -397,6 +441,7 @@ impl Api {
             settings.key_env = value.to_string();
         }
         drop(settings);
+        self.persist_snapshot();
         self.provider_settings()
     }
 
@@ -420,8 +465,11 @@ impl Api {
     }
 
     pub fn record_event(&self, run_id: &str, kind: &str, data: &str) {
-        let mut log = self.events.lock().unwrap_or_else(|e| e.into_inner());
-        log.record(run_id, kind, data);
+        {
+            let mut log = self.events.lock().unwrap_or_else(|e| e.into_inner());
+            log.record(run_id, kind, data);
+        }
+        self.persist_snapshot();
     }
 
     fn metrics(&self) -> Response {
