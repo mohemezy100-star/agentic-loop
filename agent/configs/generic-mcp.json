@@ -1,0 +1,9 @@
+{
+  "_comment": "Generic MCP host example (stdio). Project-local only; never overwrite global user config. Rules: AGENTS.md. State: STATE.md. No secrets.",
+  "mcpServers": {
+    "agentic-loop": {
+      "command": "./target/release/agentic-loop",
+      "args": ["mcp"]
+    }
+  }
+}

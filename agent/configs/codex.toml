@@ -1,0 +1,6 @@
+# Project-local Codex example. Copy to .codex/config.toml in this
+# project only; never overwrite global ~/.codex/config.toml.
+# Rules: ../AGENTS.md (canonical). State: ../STATE.md. No secrets.
+[mcp_servers.agentic-loop]
+command = "./target/release/agentic-loop"
+args = ["mcp"]

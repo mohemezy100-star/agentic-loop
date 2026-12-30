@@ -1,0 +1,9 @@
+{
+  "_comment": "Project-local Claude Code example. Copy to .mcp.json in this project only; never overwrite global ~/.claude config. Rules: AGENTS.md. State: STATE.md. No secrets.",
+  "mcpServers": {
+    "agentic-loop": {
+      "command": "./target/release/agentic-loop",
+      "args": ["mcp"]
+    }
+  }
+}

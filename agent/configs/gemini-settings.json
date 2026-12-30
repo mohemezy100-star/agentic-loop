@@ -1,0 +1,9 @@
+{
+  "_comment": "Project-local Gemini example. Copy to .gemini/settings.json in this project only; never overwrite global ~/.gemini config. Rules: AGENTS.md via GEMINI.md. State: STATE.md. No secrets.",
+  "mcpServers": {
+    "agentic-loop": {
+      "command": "./target/release/agentic-loop",
+      "args": ["mcp"]
+    }
+  }
+}
