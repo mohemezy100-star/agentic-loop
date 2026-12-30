@@ -7,6 +7,7 @@
 //!   agentic-loop run <goal> plan with the loop's planner
 //!   agentic-loop host <cmd> JSON stdin/stdout for a host agent
 //!   agentic-loop mcp        MCP tools over stdio
+//!   agentic-loop install <target> [--agents a,b] [--dry-run]
 //!   agentic-loop version
 //!
 //! Optional auth: set AGENTIC_USER and AGENTIC_PASSWORD.
@@ -22,6 +23,7 @@ use agentic_loop::budget::{Budget, Limits};
 use agentic_loop::cli_agents;
 use agentic_loop::config::SETTINGS;
 use agentic_loop::host_cli;
+use agentic_loop::host_install;
 use agentic_loop::mcp;
 use agentic_loop::planner;
 use agentic_loop::provider::Provider;
@@ -43,6 +45,7 @@ fn main() {
         Some("mcp") => {
             std::process::exit(mcp::run_stdio(Path::new(SETTINGS.workspace)));
         }
+        Some("install") => std::process::exit(host_install::run_cli(&args[1..])),
         Some("serve") => serve(
             args.get(1)
                 .and_then(|port| port.parse().ok())
@@ -52,7 +55,7 @@ fn main() {
         Some(other) => {
             eprintln!("unknown command: {other}");
             eprintln!(
-                "usage: agentic-loop [serve [port] | run <goal> | host <cmd> | mcp | version]"
+                "usage: agentic-loop [serve [port] | run <goal> | host <cmd> | mcp | install <target> | version]"
             );
             std::process::exit(2);
         }
