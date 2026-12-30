@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-18 — `src/verifier.rs`. Inputs verified: `src/executor.rs`, `docs/SPEC.md`, `STATE.md`, marker DONE 17 -> NEXT 18.
+19 — `src/critic.rs`. Inputs verified: `src/verifier.rs`, `STATE.md`, marker DONE 18 -> NEXT 19.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -21,14 +21,16 @@
 - 15 `src/tool_output.rs` pushed `d59a083`.
 - 16 `src/planner.rs` pushed `a756b2e`.
 - 17 `src/executor.rs` pushed `8335bb8`.
-- 18 `src/verifier.rs` 164/240 lines, evidence-only verdicts, 49 tests total pass.
+- 18 `src/verifier.rs` pushed `c6386d1`.
+- 19 `src/critic.rs` 215/220 lines, repeat/no-progress/unsafe/missing-tests critic, 53 tests total pass.
 
 ## Files changed
-- `src/verifier.rs` (new), `src/lib.rs` (registers `verifier`)
+- `src/critic.rs` (new), `src/lib.rs` (registers `critic`)
 - `STATE.md` (updated)
 
 ## Decisions
-- Verifier: no pass without evidence; tests need recorded exit 0, files in changed list, criteria in evidence.
+- Critic: 3 identical action hashes -> approval; 3 no-change -> replan; unsafe plan -> stop; missing tests flagged.
+- Verifier: no pass without evidence, exit 0 required.
 - Executor: one validated dispatch, high-risk needs approval.
 - Planner: action/files/risk/verification per step, max 12.
 - Tool output: head/tail/errors/repeats, cap 120 lines.
@@ -44,12 +46,12 @@
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 49/49 pass.
-- `cargo test verifier` 4/4: full evidence passes; missing exit code/file/diff/criterion and failed tool all rejected.
+- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 53/53 pass.
+- `cargo test critic` 4/4: same line 3x -> approval, 2x continues, no-progress replans, unsafe/missing-tests detected.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet; add in a docs step. Requires system curl at runtime; self-signed certs fail closed by design.
 
 ## Next step
-19 — Next chained prompt (do not start until prompt 19 is given).
+20 — Next chained prompt (do not start until prompt 20 is given).
