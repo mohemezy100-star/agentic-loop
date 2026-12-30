@@ -82,7 +82,7 @@
 - `cargo test command_injection` 3/3, no destructive execution.
 
 ## Known risks
-- ARCH stale; curl required.
+- ARCH stale.
 
 ## Next step
 66 — Next chained prompt (do not start until prompt 66 is given).
