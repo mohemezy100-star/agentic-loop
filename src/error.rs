@@ -133,8 +133,12 @@ fn redact_token(token: &str) -> String {
         return "Bearer <redacted>".to_string();
     }
     for prefix in ["sk-", "ghp_", "gho_", "xoxb-", "AKIA"] {
-        if token.starts_with(prefix) && token.len() > 12 {
-            return "<redacted>".to_string();
+        // Secret may be quoted/embedded (JSON, URLs), not only at
+        // token start; mask from the prefix to token end.
+        if let Some(pos) = token.find(prefix) {
+            if token.len() - pos > 12 {
+                return format!("{}<redacted>", &token[..pos]);
+            }
         }
     }
     token.to_string()

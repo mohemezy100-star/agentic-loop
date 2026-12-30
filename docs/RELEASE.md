@@ -1,4 +1,4 @@
-# Release candidate 0.2.0 — verified, not tagged or published
+# Release candidate 0.2.0 — SUPERSEDED by step 91 fixes, rebuild in step 92
 
 **Release candidate verified, not tagged or published.**
 Adversarial retest (91) and final audit (92) still pending.

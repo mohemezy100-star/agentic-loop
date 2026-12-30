@@ -90,6 +90,17 @@ pub fn parse_https(url: &str) -> Result<Parsed> {
     if numericish {
         return Err(Error::Denied(format!("ambiguous host rejected: {host}")));
     }
+    // Encoded, zone-id, underscore, or empty-label hosts are never
+    // legitimate provider/web hosts; reject before resolution.
+    let bad_label = host.split('.').any(|label| {
+        label.is_empty()
+            || label.starts_with('-')
+            || label.ends_with('-')
+            || !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    });
+    if bad_label {
+        return Err(Error::Denied(format!("invalid host rejected: {host}")));
+    }
     Ok(Parsed {
         host,
         port,

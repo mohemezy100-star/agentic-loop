@@ -196,6 +196,11 @@ fn spawn_core(
     // Never inherit the caller's cargo target dir: a verification
     // command in another project must build in its own target.
     command.env_remove("CARGO_TARGET_DIR");
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
     command.args(args);
     if let Some(cwd) = cwd {
         command.current_dir(cwd);
@@ -238,7 +243,7 @@ fn spawn_core(
         match child.try_wait().map_err(Error::from)? {
             Some(status) => break status,
             None if started.elapsed() >= timeout => {
-                let _ = child.kill();
+                kill_tree(&mut child);
                 let _ = child.wait();
                 return Err(Error::Timeout(format!(
                     "agent {name} exceeded {}s timeout",
@@ -291,6 +296,34 @@ fn join(handle: Option<std::thread::JoinHandle<(String, bool)>>) -> (String, boo
         Some(handle) => handle.join().unwrap_or_default(),
         None => (String::new(), false),
     }
+}
+
+/// Terminate the child and its descendants on timeout. Unix: the
+/// child leads its own process group, killed via /bin/kill with a
+/// negative pid (std-only, no unsafe). Windows: taskkill /T before
+/// the parent is reaped. A descendant that calls setsid escapes
+/// the group; that remains a documented residual.
+fn kill_tree(child: &mut std::process::Child) {
+    #[cfg(unix)]
+    {
+        let group = format!("-{}", child.id());
+        let _ = Command::new("/bin/kill")
+            .args(["-KILL", "--", &group])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    #[cfg(windows)]
+    {
+        let _ = Command::new("taskkill")
+            .args(["/PID", &child.id().to_string(), "/T", "/F"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let _ = child.kill();
 }
 
 #[cfg(test)]
