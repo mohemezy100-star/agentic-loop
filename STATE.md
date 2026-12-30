@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-72 — e2e mock test. Inputs: units, mock, STATE.md, DONE 71 -> NEXT 72.
+73 — compression golden. Inputs: e2e, compressors, STATE.md, DONE 72 -> NEXT 73.
 
 ## Progress ledger
 - 01 docs/SPEC.md e240aa7.
@@ -75,21 +75,22 @@
 - 69 concurrency audit 6f9cff2.
 - 70 docs/SUPPLY_CHAIN.md 3032dc7.
 - 71 tests/core_units.rs 0d113d9.
-- 72 tests/e2e.rs 119/340 lines, 248 tests pass.
+- 72 tests/e2e.rs 9abc64a.
+- 73 tests/compression_golden.rs, 252 tests pass.
 
 ## Files changed
-- tests/e2e.rs (new, offline mock full loop)
+- tests/compression_golden.rs (new, measured ratios)
 - `STATE.md (updated)
 
 ## Decisions
-- E2E: mock plan/write/test/repair/verify/summary offline.
+- Golden: required facts preserved in 100% of cases.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 151+97 pass.
-- `cargo test e2e` passes through full loop, no network.
+- `cargo fmt --check` clean, full suite 151+101 pass.
+- `cargo test compression_golden` ratios measured.
 
 ## Known risks
 - ARCH stale; DNS TOCTOU.
 
 ## Next step
-73 — Next chained prompt (do not start until prompt 73 is given).
+74 — Next chained prompt (do not start until prompt 74 is given).
