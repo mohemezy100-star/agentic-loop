@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-28 — `src/sse.rs`. Inputs verified: `src/provider.rs`, `STATE.md`, marker DONE 27 -> NEXT 28.
+29 — `src/retry.rs`. Inputs verified: `src/error.rs`, provider files, `STATE.md`, marker DONE 28 -> NEXT 29.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -31,17 +31,18 @@
 - 25 `src/cli_agents.rs` pushed `b3cb3af`.
 - 26 `src/cli_runner.rs` pushed `c0c33c4`.
 - 27 `src/router.rs` pushed `546c8e2`.
-- 28 `src/sse.rs` 170/240 lines, incremental SSE parser 256KB cap, 81 tests pass.
+- 28 `src/sse.rs` pushed `e0aaaac`.
+- 29 `src/retry.rs` 195/200 lines, bounded backoff/jitter/breaker, 85 tests pass.
 
 ## Files changed
-- `src/sse.rs` (new), `src/lib.rs` (registers `sse`)
+- `src/retry.rs` (new), `src/lib.rs` (registers `retry`)
 - `STATE.md` (updated)
 
 ## Decisions
-- SSE: raw-byte buffer, decode only complete events (split UTF-8 safe), 256KB cap, comments/multiline/CRLF.
+- Retry: 429/5xx/timeout/io retry max 3, auth never; backoff capped+jitter; breaker 5/30s.
+- SSE: raw-byte buffer, decode complete events only, 256KB cap.
 - Router: compression cheapest, security strongest, fallback on failures/context.
 - CLI runner: approved only, argv+stdin, no shell.
-- Ollama: loopback only by default.
 - Anthropic: tool_use -> ToolCall, 30s timeout.
 - OpenAI-compat: base URL+model switch; strict JSON.
 - Provider: same `ChatResponse`, normalized errors.
@@ -52,12 +53,12 @@
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 81/81 pass.
-- `cargo test sse` 4/4 new: 3-chunk token once, partial UTF-8, CRLF fields, oversize rejected.
+- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 85/85 pass.
+- `cargo test retry` 4/4: 429 retries 3x, 401 once, backoff bounded, breaker opens.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-29 — Next chained prompt (do not start until prompt 29 is given).
+30 — Next chained prompt (do not start until prompt 30 is given).

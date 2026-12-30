@@ -27,6 +27,7 @@ pub mod log;
 pub mod planner;
 pub mod provider;
 pub mod providers;
+pub mod retry;
 pub mod router;
 pub mod sse;
 pub mod tool_output;
