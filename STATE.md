@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-67 — `src/limits.rs`. Inputs: SSRF, server, loop, `STATE.md`, DONE 66 -> NEXT 67.
+68 — fuzz tests. Inputs: limits/json/server/sse, `STATE.md`, DONE 67 -> NEXT 68.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` e240aa7.
@@ -70,21 +70,22 @@
 - 64 `tests/traversal.rs` 70d8f12.
 - 65 `tests/command_injection.rs` 78ea727.
 - 66 `tests/ssrf.rs` ebf87e4.
-- 67 `src/limits.rs` 108/240 lines, caps wired, 160 tests pass.
+- 67 `src/limits.rs` 07f2b80.
+- 68 `tests/fuzz.rs` 92/320 lines, 100k seeded, 162 tests pass.
 
 ## Files changed
-- `src/limits.rs` (new), server/loop/read, `src/lib.rs`
+- `tests/fuzz.rs` (new); no crashes confirmed
 - `STATE.md` (updated)
 
 ## Decisions
-- Limits: one cap table; every limit has a named error.
+- Fuzz: seeded deterministic; malformed input errors.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 150+10 pass.
-- `cargo test limits` passes; 31st iteration IterationLimit.
+- `cargo fmt --check` clean, full suite 150+12 pass.
+- `cargo test fuzz` 100k cases, 0.5s, no hang/crash.
 
 ## Known risks
 - ARCH stale; DNS TOCTOU.
 
 ## Next step
-68 — Next chained prompt (do not start until prompt 68 is given).
+69 — Next chained prompt (do not start until prompt 69 is given).
