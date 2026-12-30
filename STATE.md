@@ -1,7 +1,7 @@
 # STATE
 
 ## Done
-82 — scripted mock task end to end (not real model autonomy).
+83 — CLI adapters run real child processes (fake proof, not vendor compatibility).
 
 ## Ledger
 - 01 e240aa7.
@@ -86,21 +86,22 @@
 - 80 0aaf49c.
 - 81 live providers 6d409cd.
 - 82 scripted task b20a3b9.
+- 83 CLI adapters e04a6b0.
 
 ## Files
-- agent_loop/cli_runner/tools, tests/scripted_task, SPEC/ARCH/README; STATE
+- cli_runner/cli_agents, tests/cli_adapters, SPEC/ARCH/README; STATE
 
 ## Decisions
-- run_task provider loop; workspace registry; success only after verify exit 0; repeats critic-stop.
+- Generic stdin adapter; Codex/Claude/Qoder discovery-only unverified; cleared env; canonical workspace/cwd.
 
 ## Gate
-- Tests failed before production (missing run_task/workspace_registry/run_in). fmt 0; clippy 0 warnings; test 0, 262 passed. Verify fail before, pass after.
+- Tests failed before (no run_adapter). fmt 0; clippy 0; test 0, 268 passed. Codex version probe only; claude/qoder absent.
 
 ## Risks
-- Vendor smoke unrun; DNS rebinding until 85; ARCH sync until 89; configurable key env + base URL secret-exfiltration review 86/91.
+- Vendor smoke unrun; DNS rebinding until 85; ARCH sync until 89; key env + base URL exfiltration review 86/91; timeout kills direct child only, descendants may survive.
 
 ## Queue
 81 live providers, 82 scripted task end to end, 83 CLI adapters with real child processes, 84 persistence, 85 SSRF pinning, 86 auth hardening, 87 dashboard live stream, 88 reproducible bench, 89 ARCH and README sync, 90 clean clone release, 91 adversarial retest, 92 final audit.
 
 ## Next
-83 — CLI adapters with real child processes.
+84 — persistence.
