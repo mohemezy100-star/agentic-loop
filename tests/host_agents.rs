@@ -273,3 +273,15 @@ fn recorded_gate_enforcement() {
     assert!(stored.contains("gate_fingerprint"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn protocol_version_supported_only() {
+    let dir = std::env::temp_dir();
+    let mut s = Session::default();
+    let ok = handle_line_session(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}"#, &dir, &mut s).unwrap_or_default();
+    assert!(ok.contains("2024-11-05") && !ok.contains("error"), "{ok}");
+    let mut s = Session::default();
+    let bad = handle_line_session(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2099-01-01"}}"#, &dir, &mut s).unwrap_or_default();
+    assert!(bad.contains("unsupported protocolVersion"), "{bad}");
+    assert!(!bad.contains("\"protocolVersion\":\"2099-01-01\""), "{bad}");
+}

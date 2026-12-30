@@ -10,8 +10,8 @@ gate, and handoff tools over MCP. No provider keys enter this
 process.
 
 Version **0.3.0 Host-Only Edition**. Rust 2021, std-only, zero
-crates. Publish BLOCKED until the owner chooses a license (no
-LICENSE file).
+crates. License: MIT (see LICENSE). Publish BLOCKED only by
+owner tag/publish authorization.
 
 ## Build and host configuration
 

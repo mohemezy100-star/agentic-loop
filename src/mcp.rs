@@ -254,7 +254,17 @@ pub fn handle_line_session(line: &str, workspace: &Path, session: &mut Session) 
         .and_then(|v| v.get("method").and_then(Value::as_str).map(str::to_string))
         .unwrap_or_default();
     if method == "initialize" {
-        session.initialized = true;
+        let version = json::parse(line)
+            .ok()
+            .and_then(|v| {
+                v.get("params")
+                    .and_then(|p| p.get("protocolVersion"))
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            })
+            .unwrap_or_else(|| PROTOCOL_VERSION.to_string());
+        session.initialized =
+            matches!(version.as_str(), "2024-11-05" | "2025-03-26" | "2025-06-18");
     } else if !session.initialized && method != "notifications/initialized" {
         let id = json::parse(line)
             .ok()
@@ -284,10 +294,18 @@ pub fn handle_line(line: &str, workspace: &Path) -> Option<String> {
     };
     Some(match method {
         "initialize" => {
-            let version = params
+            let requested = params
                 .get("protocolVersion")
                 .and_then(Value::as_str)
                 .unwrap_or(PROTOCOL_VERSION);
+            if !matches!(requested, "2024-11-05" | "2025-03-26" | "2025-06-18") {
+                return Some(error(
+                    id,
+                    -32602,
+                    "unsupported protocolVersion; supported: 2024-11-05, 2025-03-26, 2025-06-18",
+                ));
+            }
+            let version = requested;
             result(
                 id,
                 obj(vec![

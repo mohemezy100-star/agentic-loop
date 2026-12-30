@@ -1,18 +1,12 @@
 # Bench
 
-`agentic-loop bench` is a reproducible, fully offline benchmark.
+Bench is synthetic library and test code only (`src/bench.rs`); there is no bench command and the binary rejects `bench`. It is a reproducible, fully offline benchmark.
 No network, provider calls, shell, environment secrets, or real
 user files. Fixtures are generated in code from one fixed seed.
 
 ## Usage
 
-```sh
-cargo run --release -- bench --quick
-cargo run --release -- bench --full --json
-cargo run --release -- bench --quick --json --check bench/baseline.json
-cargo run --release -- bench --quick --write-baseline bench/baseline.json
-cargo run --release -- bench --quick --check bench/baseline.json --strict-timing
-```
+Run via tests only: `cargo test bench`.
 
 Default output is a compact human table. `--json` emits a stable
 versioned schema with sorted keys. Quick targets under 10 seconds
