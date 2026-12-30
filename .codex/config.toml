@@ -1,0 +1,3 @@
+[mcp_servers.agentic-loop]
+command = "/home/hatch/workspace/tmp103/target/release/agentic-loop"
+args = []
