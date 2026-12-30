@@ -131,6 +131,11 @@ pub fn spec() -> ToolSpec {
                 kind: Kind::TextArray,
                 required: false,
             },
+            Field {
+                name: "approved",
+                kind: Kind::Bool,
+                required: false,
+            },
         ],
         handler,
     }

@@ -9,6 +9,7 @@ use crate::error::{Error, Result};
 use crate::executor::ToolDispatcher;
 use crate::json::Value;
 use crate::planner::Risk;
+use crate::policy::{classify, Decision};
 use crate::types::{ToolCall, ToolResult};
 
 pub mod git;
@@ -116,6 +117,20 @@ impl ToolDispatcher for Registry {
                 ))
             }
         };
+        let detail = crate::json::stringify(call.args()).unwrap_or_default();
+        match classify(call.name(), &detail) {
+            Decision::Deny => return Ok(ToolResult::new(call, false, "policy: action denied")),
+            Decision::Approve
+                if !matches!(call.args().get("approved"), Some(Value::Bool(true))) =>
+            {
+                return Ok(ToolResult::new(
+                    call,
+                    false,
+                    "policy: action requires approval",
+                ))
+            }
+            _ => {}
+        }
         if let Err(error) = validate(&spec, call.args()) {
             return Ok(ToolResult::new(call, false, &format!("{error}")));
         }

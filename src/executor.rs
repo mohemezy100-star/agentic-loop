@@ -58,6 +58,10 @@ pub fn execute_step(
             index + 1
         )));
     }
+    let detail = crate::json::stringify(&args).unwrap_or_default();
+    if crate::policy::classify(tool, &detail) == crate::policy::Decision::Deny {
+        return Err(Error::Denied("policy: action denied".into()));
+    }
     let call = ToolCall::new(&format!("step-{}", index + 1), tool, args)?;
     let result = dispatcher.dispatch(&call)?;
     if result.tool_call_id() != call.id() {

@@ -184,6 +184,11 @@ pub fn write_spec() -> ToolSpec {
                 kind: Kind::Text,
                 required: true,
             },
+            Field {
+                name: "approved",
+                kind: Kind::Bool,
+                required: false,
+            },
         ],
         handler: write_handler,
     }
@@ -208,6 +213,11 @@ pub fn patch_spec() -> ToolSpec {
                 name: "new",
                 kind: Kind::Text,
                 required: true,
+            },
+            Field {
+                name: "approved",
+                kind: Kind::Bool,
+                required: false,
             },
         ],
         handler: patch_handler,

@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-39 — `src/tasks.rs`. Inputs verified: `src/agent_loop.rs`, `src/memory.rs`, `STATE.md`, marker DONE 38 -> NEXT 39.
+40 — `src/policy.rs`. Inputs verified: all tool files, `src/tasks.rs`, `STATE.md`, marker DONE 39 -> NEXT 40.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -42,26 +42,27 @@
 - 36 `src/tools/git.rs` pushed `4a66b01`.
 - 37 `src/tools/web.rs` pushed `fa53241`.
 - 38 `src/memory.rs` pushed `c6fc7a8`.
-- 39 `src/tasks.rs` 294/300 lines, persistent tasks/checkpoints/resume, 108 tests pass.
+- 39 `src/tasks.rs` pushed `311d578`.
+- 40 `src/policy.rs` 110/260 lines, allow/approve/deny wired into tools+executor, 110 tests pass.
 
 ## Files changed
-- `src/tasks.rs` (new), `src/lib.rs` (registers `tasks`)
+- `src/policy.rs` (new), `src/lib.rs`, `src/tools/mod.rs`, `src/executor.rs`, write/run specs
 - `STATE.md` (updated)
 
 ## Decisions
-- Tasks: persistent states, atomic checkpoint per verified step, cancel persists, crash resume.
-- Memory: JSONL dedup, secrets refused.
+- Policy: read/search/web allow; write/run/delete/commit approve; secret/escape deny (no override).
+- Tasks: atomic checkpoints, crash resume.
 - HTTP via curl no shell https-only; JSON strict; one redacting `Error` enum.
 - SETTINGS block in `config.rs`; secrets env-only, named missing/empty errors, redacted `Secret`.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 108/108 pass.
-- `cargo test tasks` 2/2: crash at step 7 resumes at 7; cancellation persistent.
+- `cargo fmt --check` clean, full suite 110/110 pass.
+- `cargo test policy` 2/2: read allowed, delete approval, secret/escape denied.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-40 — Next chained prompt (do not start until prompt 40 is given).
+41 — Next chained prompt (do not start until prompt 41 is given).
