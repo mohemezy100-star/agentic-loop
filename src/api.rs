@@ -10,12 +10,13 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use crate::auth::{session_cookie, token_from_cookie, Auth};
 use crate::config::SETTINGS;
 use crate::error::redact;
 use crate::json::{parse, stringify, Value};
 use crate::policy::{classify, Decision};
 use crate::server::{Handler, Request, Response};
-use crate::tasks::{Status, Task, Tasks};
+use crate::tasks::{Task, Tasks};
 
 // ============================ SETTINGS ============================
 pub const MAX_FILES_LISTED: usize = 200;
@@ -34,6 +35,7 @@ pub struct Api {
     tasks: Tasks,
     workspace: PathBuf,
     approvals: Mutex<Vec<Approval>>,
+    auth: Mutex<Option<Auth>>,
     counter: AtomicUsize,
 }
 
@@ -43,8 +45,15 @@ impl Api {
             tasks: Tasks::new(tasks_file),
             workspace: workspace.to_path_buf(),
             approvals: Mutex::new(Vec::new()),
+            auth: Mutex::new(None),
             counter: AtomicUsize::new(1),
         }
+    }
+
+    /// Require login for every route except health and login.
+    pub fn with_auth(mut self, user: &str, password: &str) -> Api {
+        self.auth = Mutex::new(Some(Auth::new(user, password)));
+        self
     }
 
     pub fn handler(self) -> Handler {
@@ -54,6 +63,12 @@ impl Api {
 
     pub fn route(&self, request: &Request) -> Response {
         let path = request.path.split('?').next().unwrap_or("");
+        if path == "/api/login" && request.method == "POST" {
+            return self.login(request);
+        }
+        if path != "/api/health" && !self.authorized(request) {
+            return error(401, "unauthorized", "login required");
+        }
         match (request.method.as_str(), path) {
             ("GET", "/api/health") => ok(obj(vec![
                 ("status", text("ok")),
@@ -88,6 +103,41 @@ impl Api {
             ("GET", "/api/approvals") => self.list_approvals(),
             ("POST", "/api/approvals") => self.request_approval(request),
             _ => error(404, "not_found", "route not found"),
+        }
+    }
+
+    fn authorized(&self, request: &Request) -> bool {
+        let mut auth = self.auth.lock().unwrap_or_else(|e| e.into_inner());
+        match &mut *auth {
+            None => true, // no credentials configured: local open mode
+            Some(auth) => request
+                .header("cookie")
+                .and_then(token_from_cookie)
+                .map(|token| auth.valid_session(token))
+                .unwrap_or(false),
+        }
+    }
+
+    fn login(&self, request: &Request) -> Response {
+        let body = match strict_json(request) {
+            Ok(body) => body,
+            Err(response) => return response,
+        };
+        let user = body.get("user").and_then(Value::as_str).unwrap_or("");
+        let password = body.get("password").and_then(Value::as_str).unwrap_or("");
+        let mut auth = self.auth.lock().unwrap_or_else(|e| e.into_inner());
+        match &mut *auth {
+            None => error(400, "invalid", "auth is not configured"),
+            Some(auth) => match auth.login(user, password) {
+                Some(token) => {
+                    let mut response = ok(obj(vec![("status", text("logged_in"))]));
+                    response
+                        .headers
+                        .push(("Set-Cookie".into(), session_cookie(&token)));
+                    response
+                }
+                None => error(401, "unauthorized", "invalid credentials"),
+            },
         }
     }
 
@@ -249,12 +299,6 @@ fn error(status: u16, code: &str, message: &str) -> Response {
             ]),
         )])),
     )
-}
-
-// Keep Status linked for route handlers that report it.
-#[allow(dead_code)]
-fn _status_name(status: Status) -> &'static str {
-    status.as_str()
 }
 
 #[cfg(test)]

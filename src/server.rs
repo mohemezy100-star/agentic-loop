@@ -43,6 +43,7 @@ pub struct Response {
     pub status: u16,
     pub content_type: String,
     pub body: String,
+    pub headers: Vec<(String, String)>,
 }
 
 impl Response {
@@ -51,6 +52,7 @@ impl Response {
             status,
             content_type: "text/plain; charset=utf-8".into(),
             body: body.to_string(),
+            headers: Vec::new(),
         }
     }
     pub fn json(status: u16, body: String) -> Response {
@@ -58,6 +60,7 @@ impl Response {
             status,
             content_type: "application/json".into(),
             body,
+            headers: Vec::new(),
         }
     }
 }
@@ -200,6 +203,7 @@ fn write_response(stream: &mut TcpStream, response: &Response) -> std::io::Resul
     let reason = match response.status {
         200 => "OK",
         400 => "Bad Request",
+        401 => "Unauthorized",
         404 => "Not Found",
         408 => "Request Timeout",
         413 => "Payload Too Large",
@@ -207,13 +211,17 @@ fn write_response(stream: &mut TcpStream, response: &Response) -> std::io::Resul
         503 => "Service Unavailable",
         _ => "Error",
     };
-    let head = format!(
-        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+    let mut head = format!(
+        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n",
         response.status,
         reason,
         response.content_type,
         response.body.len()
     );
+    for (name, value) in &response.headers {
+        head.push_str(&format!("{name}: {value}\r\n"));
+    }
+    head.push_str("\r\n");
     stream.write_all(head.as_bytes())?;
     stream.write_all(response.body.as_bytes())?;
     stream.flush()

@@ -13,6 +13,7 @@
 
 pub mod agent_loop;
 pub mod api;
+pub mod auth;
 pub mod budget;
 pub mod cli_agents;
 pub mod cli_runner;

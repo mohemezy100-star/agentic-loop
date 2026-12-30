@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-42 — `src/api.rs`. Inputs verified: `src/server.rs`, `src/tasks.rs`, `src/policy.rs`, `STATE.md`, marker DONE 41 -> NEXT 42.
+43 — `src/auth.rs`. Inputs verified: `src/api.rs`, `STATE.md`, marker DONE 42 -> NEXT 43.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -45,26 +45,27 @@
 - 39 `src/tasks.rs` pushed `311d578`.
 - 40 `src/policy.rs` pushed `d7b2dbd`.
 - 41 `src/server.rs` pushed `da9f732`.
-- 42 `src/api.rs` 317/360 lines, JSON API routes + error envelope, 114 tests pass.
+- 42 `src/api.rs` pushed `79a71f7`.
+- 43 `src/auth.rs` 238/300 lines, hashed credentials/sessions wired into API, 116 tests pass.
 
 ## Files changed
-- `src/api.rs` (new), `src/lib.rs` (registers `api`)
+- `src/auth.rs` (new), `src/api.rs` (login+gate), `src/server.rs` (headers), `src/lib.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- API: health/runs/tasks/files/providers/settings/approvals, strict JSON, redacted error envelope.
-- Server: 127.0.0.1, 32 workers, 10s.
+- Auth: salted iterated SHA-256, hashed expiring sessions, constant-time, HttpOnly+SameSite=Strict.
+- API: strict JSON, error envelope.
 - HTTP via curl, JSON strict, redacting `Error`.
 - Secrets env-only, redacted.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 114/114 pass.
-- `cargo test api` 2/2: POST /api/runs 201 id+status; errors envelope, no stack traces.
+- `cargo fmt --check` clean, full suite 116/116 pass.
+- `cargo test auth` 2/2: SHA-256 vector, stolen DB no usable token, cookie flags.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-43 — Next chained prompt (do not start until prompt 43 is given).
+44 — Next chained prompt (do not start until prompt 44 is given).
