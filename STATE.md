@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-56 — `src/repair.rs`. Inputs verified: `src/tool_output.rs`, `src/agent_loop.rs`, `STATE.md`, marker DONE 55 -> NEXT 56.
+57 — `src/testgen.rs`. Inputs verified: `docs/SPEC.md`, `src/repair.rs`, `STATE.md`, marker DONE 56 -> NEXT 57.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` `e240aa7`.
@@ -59,22 +59,23 @@
 - 53 `src/skeleton.rs` `f2af2e5`.
 - 54 `src/index.rs` `083dffb`.
 - 55 `src/rag.rs` `6fc6e5f`.
-- 56 `src/repair.rs` 133/280 lines, max 5 attempts, 136 tests pass.
+- 56 `src/repair.rs` `111a449`.
+- 57 `src/testgen.rs` 149/300 lines, generated tests, 138 tests pass.
 
 ## Files changed
-- `src/repair.rs` (new), `src/lib.rs`
+- `src/testgen.rs` (new), `src/lib.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- Repair: one error, one minimal patch; weakening tests rejected.
+- Testgen: unit/edge/regression per criterion; fail-then-pass proven.
 - STATE budget 700 units, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 136/136 pass.
-- `cargo test repair` passes: borrow error focused; tests protected.
+- `cargo fmt --check` clean, full suite 138/138 pass.
+- `cargo test testgen` 2/2: traversal cases; fail before, pass after.
 
 ## Known risks
 - ARCH stale; curl required.
 
 ## Next step
-57 — Next chained prompt (do not start until prompt 57 is given).
+58 — Next chained prompt (do not start until prompt 58 is given).

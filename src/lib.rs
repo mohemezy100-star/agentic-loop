@@ -45,6 +45,7 @@ pub mod server;
 pub mod skeleton;
 pub mod sse;
 pub mod tasks;
+pub mod testgen;
 pub mod tool_output;
 pub mod tools;
 pub mod types;
