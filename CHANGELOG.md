@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.3.1 — trust fixes 94.1-94.5: schema contract, redaction, recorded gate, protocol, CI.
+
 ## 0.3.0 — Host-Only Edition (current)
 
 Works only inside MCP host agents; not a standalone agent,

@@ -1,4 +1,4 @@
-# Specification — 0.3.0 Host-Only Edition
+# Specification — 0.3.1 Host-Only Edition
 
 agentic-loop works only inside MCP host agents through MCP
 stdio. It is not a standalone agent, dashboard, or provider

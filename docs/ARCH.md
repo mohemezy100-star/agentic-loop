@@ -1,4 +1,4 @@
-# Architecture — 0.3.0 Host-Only Edition
+# Architecture — 0.3.1 Host-Only Edition
 
 One runtime path only:
 

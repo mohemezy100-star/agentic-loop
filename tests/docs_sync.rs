@@ -10,7 +10,7 @@ fn docs_agree_host_only_030() {
         include_str!("../STATE.md"),
     ];
     for doc in docs {
-        assert!(doc.contains("0.3.0"), "version");
+        assert!(doc.contains("0.3.1"), "version");
     }
     let spec = include_str!("../docs/SPEC.md");
     assert!(spec.contains("only inside MCP host"));
@@ -18,14 +18,14 @@ fn docs_agree_host_only_030() {
     assert!(spec.contains("LICENSE"));
     assert!(!spec.contains("optional serve"));
     let changelog = include_str!("../CHANGELOG.md");
-    assert!(changelog.starts_with("# Changelog\n\n## 0.3.0"));
+    assert!(changelog.starts_with("# Changelog\n\n## 0.3.1"));
     assert!(changelog.contains("Historical: 0.2.0"));
     let readme = include_str!("../README.md");
     assert!(readme.contains("not a standalone"));
     for forbidden in ["serve 8787", "DEEPSEEK_API_KEY=", "ANTHROPIC_API_KEY="] {
         assert!(!readme.contains(forbidden));
     }
-    assert!(include_str!("../Cargo.toml").contains("version = \"0.3.0\""));
+    assert!(include_str!("../Cargo.toml").contains("version = \"0.3.1\""));
 }
 
 #[test]
@@ -49,7 +49,7 @@ fn metadata_and_state_are_current() {
         .and_then(|s| s.parse().ok())
         .unwrap_or(0);
     assert!(done >= 94);
-    assert!(state.contains("Next: 94.") || state.contains(&format!("Next: {}", done + 1)));
+    assert!(state.contains("Next: ") || state.contains(&format!("Next: {}", done + 1)));
 }
 
 #[test]

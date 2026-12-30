@@ -1,7 +1,7 @@
 # STATE
 
-Done through 94.4. Next: 94.5. Host Track complete.
-Version 0.3.0 Host-Only Edition. License MIT.
+Done through 94.5. Next: real host verification in Codex and Claude Code. Host Track complete.
+Version 0.3.1 Host-Only Edition. License MIT.
 Candidate 8cee45769a3510150c4ee5272e332ad980058458; later commits docs-only.
 Artifact agentic-loop-0.3.0-linux-x86_64.tar.gz, 384198 bytes,
 SHA-256 868055d1dd63c595cdd0a23f3a3bb8d3b1a852d635e642b800c4b227ebcb6747, bit-for-bit reproducible.
