@@ -1,8 +1,8 @@
 # STATE
 
 ## Main Queue
-Done through 96: 81-92 as ledger, 93 host-only enforcement.
-Full ledger: docs/LEDGER.md. Next: 97 docs sync.
+Done through 97: 81-92 as ledger, 93 host-only enforcement.
+Full ledger: docs/LEDGER.md. Next: 98 clean clone rebuild.
 Version 0.3.0 Host-Only Edition. Host Track complete.
 Removed: serve/dashboard/HTTP/SSE/auth/providers/curl/SSRF/
 vendor spawning/standalone task/operational bench; 57 files
@@ -29,3 +29,5 @@ Step 94: state roundtrip canonical JSON + rendered STATE.md hash, legacy/corrupt
 Step 95: 14 MCP schemas complete, unknown/wrong-type/oversized rejected isError without mutation; tests 62; gate fmt/clippy/test/MCP exit 0. Files src/mcp.rs src/host_cli.rs tests/adversarial.rs STATE.md. Remaining: plan/gate/handoff, SPEC/CHANGELOG, license.
 
 Step 96: plan action+gate/duplicate-id, gate evidence, handoff pass-only DONE + persisted next match; tests 63; gate fmt/clippy/test/MCP exit 0. Files src/host_cli.rs src/mcp.rs tests/host_agents.rs STATE.md. Remaining: SPEC/CHANGELOG, license.
+
+Step 97: SPEC/CHANGELOG 0.3.0 host-only, stale serve claims historical only, docs sync extended; tests 63; gate fmt/clippy/test/help/version exit 0. Files docs/SPEC.md CHANGELOG.md tests/docs_sync.rs STATE.md. Owner: license, tag/publish.
