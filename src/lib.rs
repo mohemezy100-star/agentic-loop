@@ -40,6 +40,7 @@ pub mod providers;
 pub mod rag;
 pub mod repair;
 pub mod retry;
+pub mod review;
 pub mod router;
 pub mod server;
 pub mod skeleton;

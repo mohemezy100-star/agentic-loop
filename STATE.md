@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-57 — `src/testgen.rs`. Inputs verified: `docs/SPEC.md`, `src/repair.rs`, `STATE.md`, marker DONE 56 -> NEXT 57.
+58 — `src/review.rs`. Inputs verified: `src/tools/git.rs`, `src/policy.rs`, `STATE.md`, marker DONE 57 -> NEXT 58.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` `e240aa7`.
@@ -60,22 +60,23 @@
 - 54 `src/index.rs` `083dffb`.
 - 55 `src/rag.rs` `6fc6e5f`.
 - 56 `src/repair.rs` `111a449`.
-- 57 `src/testgen.rs` 149/300 lines, generated tests, 138 tests pass.
+- 57 `src/testgen.rs` `659705f`.
+- 58 `src/review.rs` 223/320 lines, ranked findings, 140 tests pass.
 
 ## Files changed
-- `src/testgen.rs` (new), `src/lib.rs`
+- `src/review.rs` (new), `src/lib.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- Testgen: unit/edge/regression per criterion; fail-then-pass proven.
+- Review: blocking first, file+line; unwrap/unsafe/secrets blocking.
 - STATE budget 700 units, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 138/138 pass.
-- `cargo test testgen` 2/2: traversal cases; fail before, pass after.
+- `cargo fmt --check` clean, full suite 140/140 pass.
+- `cargo test review` passes: unsafe + duplicated diffs flagged.
 
 ## Known risks
 - ARCH stale; curl required.
 
 ## Next step
-58 — Next chained prompt (do not start until prompt 58 is given).
+59 — Next chained prompt (do not start until prompt 59 is given).
