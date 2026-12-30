@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-68 — fuzz tests. Inputs: limits/json/server/sse, `STATE.md`, DONE 67 -> NEXT 68.
+69 — concurrency audit. Inputs: fuzz/server/tasks/events, `STATE.md`, DONE 68 -> NEXT 69.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` e240aa7.
@@ -71,21 +71,22 @@
 - 65 `tests/command_injection.rs` 78ea727.
 - 66 `tests/ssrf.rs` ebf87e4.
 - 67 `src/limits.rs` 07f2b80.
-- 68 `tests/fuzz.rs` 92/320 lines, 100k seeded, 162 tests pass.
+- 68 `tests/fuzz.rs` 46f49e9.
+- 69 concurrency audit, server shutdown fix, 163 tests pass.
 
 ## Files changed
-- `tests/fuzz.rs` (new); no crashes confirmed
+- `src/server.rs` (cancellation releases workers)
 - `STATE.md` (updated)
 
 ## Decisions
-- Fuzz: seeded deterministic; malformed input errors.
+- Concurrency: no lock held during network/disk I/O.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 150+12 pass.
-- `cargo test fuzz` 100k cases, 0.5s, no hang/crash.
+- `cargo fmt --check` clean, full suite 151+12 pass.
+- `cargo test` pass; cancellation releases <1s.
 
 ## Known risks
 - ARCH stale; DNS TOCTOU.
 
 ## Next step
-69 — Next chained prompt (do not start until prompt 69 is given).
+70 — Next chained prompt (do not start until prompt 70 is given).

@@ -100,8 +100,9 @@ impl Server {
                         active.fetch_add(1, Ordering::SeqCst);
                         let handler = Arc::clone(&handler);
                         let active = Arc::clone(&active);
+                        let shutdown = Arc::clone(&shutdown);
                         std::thread::spawn(move || {
-                            handle_connection(stream, &handler);
+                            handle_connection(stream, &handler, &shutdown);
                             active.fetch_sub(1, Ordering::SeqCst);
                         });
                     }
@@ -123,16 +124,23 @@ impl Server {
         self.active.load(Ordering::SeqCst)
     }
 
+    /// Cancel: stop accepting and release workers within
+    /// 1 second (workers poll this flag while reading).
     pub fn shutdown(&self) {
         self.shutdown.store(true, Ordering::SeqCst);
+        let deadline = std::time::Instant::now() + Duration::from_secs(1);
+        while self.active.load(Ordering::SeqCst) > 0 && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 }
 
-fn handle_connection(mut stream: TcpStream, handler: &Handler) {
-    let timeout = Some(Duration::from_secs(TIMEOUT_SECS));
-    let _ = stream.set_read_timeout(timeout);
-    let _ = stream.set_write_timeout(timeout);
-    let response = match read_request(&mut stream) {
+fn handle_connection(mut stream: TcpStream, handler: &Handler, shutdown: &AtomicBool) {
+    // Short read slices so cancellation releases the worker
+    // within 1 second instead of after the full timeout.
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(100)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(TIMEOUT_SECS)));
+    let response = match read_request(&mut stream, shutdown) {
         Ok(request) => handler(&request),
         Err(status) => Response::text(status, "bad request"),
     };
@@ -140,7 +148,11 @@ fn handle_connection(mut stream: TcpStream, handler: &Handler) {
 }
 
 /// Parse one HTTP/1.1 request. Err(status) on any violation.
-fn read_request(stream: &mut TcpStream) -> std::result::Result<Request, u16> {
+fn read_request(
+    stream: &mut TcpStream,
+    shutdown: &AtomicBool,
+) -> std::result::Result<Request, u16> {
+    let deadline = std::time::Instant::now() + Duration::from_secs(TIMEOUT_SECS);
     let mut buffer: Vec<u8> = Vec::new();
     let mut chunk = [0u8; 4096];
     let header_end = loop {
@@ -150,7 +162,7 @@ fn read_request(stream: &mut TcpStream) -> std::result::Result<Request, u16> {
         if buffer.len() > MAX_HEADER_BYTES {
             return Err(431);
         }
-        let read = stream.read(&mut chunk).map_err(|_| 408u16)?;
+        let read = read_slice(stream, &mut chunk, shutdown, deadline)?;
         if read == 0 {
             return Err(400);
         }
@@ -181,7 +193,7 @@ fn read_request(stream: &mut TcpStream) -> std::result::Result<Request, u16> {
     }
     let mut body = buffer[header_end..].to_vec();
     while body.len() < content_length {
-        let read = stream.read(&mut chunk).map_err(|_| 408u16)?;
+        let read = read_slice(stream, &mut chunk, shutdown, deadline)?;
         if read == 0 {
             return Err(400);
         }
@@ -197,6 +209,29 @@ fn read_request(stream: &mut TcpStream) -> std::result::Result<Request, u16> {
         headers,
         body: String::from_utf8_lossy(&body).to_string(),
     })
+}
+
+fn read_slice(
+    stream: &mut TcpStream,
+    chunk: &mut [u8],
+    shutdown: &AtomicBool,
+    deadline: std::time::Instant,
+) -> std::result::Result<usize, u16> {
+    loop {
+        if shutdown.load(Ordering::SeqCst) || std::time::Instant::now() > deadline {
+            return Err(408);
+        }
+        match stream.read(chunk) {
+            Ok(read) => return Ok(read),
+            Err(ref e)
+                if e.kind() == std::io::ErrorKind::WouldBlock
+                    || e.kind() == std::io::ErrorKind::TimedOut =>
+            {
+                continue;
+            }
+            Err(_) => return Err(408),
+        }
+    }
 }
 
 fn write_response(stream: &mut TcpStream, response: &Response) -> std::io::Result<()> {
@@ -299,5 +334,18 @@ mod tests {
             }
             server.shutdown();
         }
+    }
+
+    #[test]
+    fn cancellation_releases_workers_within_one_second() {
+        let server = Server::start(0, health_handler()).expect("start");
+        let mut slow = TcpStream::connect(server.addr()).expect("connect");
+        let _ = slow.write_all(b"GET /health HTTP/1.1\r\n");
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(server.active_workers(), 1);
+        let started = std::time::Instant::now();
+        server.shutdown();
+        assert!(started.elapsed() < Duration::from_secs(1));
+        assert_eq!(server.active_workers(), 0);
     }
 }
