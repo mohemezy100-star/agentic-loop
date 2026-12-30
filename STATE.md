@@ -47,8 +47,7 @@
 ## Decisions
 - Run: cargo/git subcommand allowlist + configured test programs, chaining rejected, no shell, 120s.
 - Search: max 100, skips .git/binaries.
-- Retry/SSE/router: auth never retried; 256KB events; cheapest vs strongest.
-- Compression/context/budget: verbatim facts, priority packing, 90% summary-only.
+- Retry/compression/budget: auth never retried; verbatim facts; 90% summary-only.
 - HTTP via curl no shell https-only; JSON strict; one redacting `Error` enum.
 - SETTINGS block in `config.rs`; secrets env-only, named missing/empty errors, redacted `Secret`.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
