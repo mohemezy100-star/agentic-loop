@@ -39,6 +39,7 @@ pub struct Request {
 pub struct Response {
     pub status: u16,
     pub body: String,
+    pub headers: Vec<(String, String)>,
 }
 
 impl Response {
@@ -72,13 +73,47 @@ fn system_curl() -> Result<PathBuf> {
 }
 
 pub fn send(request: &Request) -> Result<Response> {
-    send_via(request, &system_curl()?)
+    send_pinned(request, &system_curl()?, &crate::ssrf::system_resolve)
 }
 
 /// Send through a named transport executable. Production callers use
 /// [`send`]; this seam exists for fake-transport tests.
 pub fn send_via(request: &Request, transport: &Path) -> Result<Response> {
-    let args = build_args(request)?;
+    send_pinned(request, transport, &crate::ssrf::system_resolve)
+}
+
+/// Send with SSRF pinning and an injected resolver (offline tests).
+/// HTTPS: resolve once, validate every address public, pin curl
+/// with `--resolve`; never unpinned DNS, never `-k`. Another
+/// validated IP is tried only for idempotent GET after a transport
+/// failure. Plain HTTP is the explicit loopback-only local path
+/// (Ollama) and is never pinned or given a private exception here.
+pub fn send_pinned(
+    request: &Request,
+    transport: &Path,
+    resolve: crate::ssrf::Resolver,
+) -> Result<Response> {
+    let scheme = validate_url(&request.url)?;
+    if scheme == "http" {
+        return send_once(request, transport, None);
+    }
+    let parsed = crate::ssrf::parse_https(&request.url)?;
+    let ips = crate::ssrf::validated_ips(&parsed, resolve)?;
+    let idempotent = request.method.eq_ignore_ascii_case("GET");
+    let attempts = if idempotent { ips.len() } else { 1 };
+    let mut last_error = None;
+    for ip in ips.iter().take(attempts) {
+        let pin = crate::ssrf::resolve_arg(&parsed.host, parsed.port, *ip);
+        match send_once(request, transport, Some(&pin)) {
+            Ok(response) => return Ok(response),
+            Err(error) => last_error = Some(error),
+        }
+    }
+    Err(last_error.unwrap_or_else(|| Error::Blocked("no validated address".into())))
+}
+
+fn send_once(request: &Request, transport: &Path, pin: Option<&str>) -> Result<Response> {
+    let args = build_args(request, pin)?;
     let mut command = Command::new(transport);
     command
         .args(&args)
@@ -163,7 +198,7 @@ fn escape(value: &str) -> String {
     out
 }
 
-fn build_args(request: &Request) -> Result<Vec<String>> {
+fn build_args(request: &Request, pin: Option<&str>) -> Result<Vec<String>> {
     let method = request.method.to_ascii_uppercase();
     if !matches!(method.as_str(), "GET" | "POST" | "PUT" | "PATCH" | "DELETE") {
         return Err(Error::Invalid(format!("unsupported method {method}")));
@@ -195,12 +230,18 @@ fn build_args(request: &Request) -> Result<Vec<String>> {
         "-",
         "--request",
         &method,
+        "--dump-header",
+        "-",
         "--write-out",
         "\n__STATUS__:%{http_code}",
     ]
     .iter()
     .map(|arg| arg.to_string())
     .collect();
+    if let Some(pin) = pin {
+        args.push("--resolve".into());
+        args.push(pin.to_string());
+    }
     args.push("--".into());
     args.push(request.url.clone());
     Ok(args)
@@ -265,10 +306,35 @@ fn parse_output(stdout: &[u8]) -> Result<Response> {
     if body.len() > MAX_RESPONSE_BYTES {
         return Err(Error::Invalid("response exceeds 4 MB cap".into()));
     }
+    let (headers, body) = split_headers(body);
     Ok(Response {
         status,
-        body: body.to_string(),
+        body,
+        headers,
     })
+}
+
+/// Split a curl `--dump-header -` preamble from the body.
+fn split_headers(raw: &str) -> (Vec<(String, String)>, String) {
+    let mut rest = raw;
+    let mut headers = Vec::new();
+    while rest.starts_with("HTTP/") {
+        let Some(end) = rest
+            .find("\r\n\r\n")
+            .map(|i| (i, 4))
+            .or_else(|| rest.find("\n\n").map(|i| (i, 2)))
+        else {
+            break;
+        };
+        headers.clear();
+        for line in rest[..end.0].lines().skip(1) {
+            if let Some((name, value)) = line.split_once(':') {
+                headers.push((name.trim().to_ascii_lowercase(), value.trim().to_string()));
+            }
+        }
+        rest = &rest[end.0 + end.1..];
+    }
+    (headers, rest.to_string())
 }
 
 #[cfg(test)]
@@ -286,7 +352,10 @@ mod tests {
 
     #[test]
     fn args_enforce_tls_timeout_and_cap() {
-        let args = build_args(&request("https://api.example.com/v1"));
+        let args = build_args(
+            &request("https://api.example.com/v1"),
+            Some("example.com:443:93.184.216.34"),
+        );
         assert!(args.is_ok());
         if let Ok(args) = args {
             let joined = args.join(" ");
@@ -308,21 +377,41 @@ mod tests {
 
     #[test]
     fn url_policy_is_https_or_localhost() {
-        assert!(build_args(&request("https://example.com")).is_ok());
-        assert!(build_args(&request("http://127.0.0.1:8787/health")).is_ok());
-        assert!(build_args(&request("http://example.com")).is_err());
-        assert!(build_args(&request("file:///etc/passwd")).is_err());
-        assert!(build_args(&request("https://exa mple.com")).is_err());
+        assert!(build_args(
+            &request("https://example.com"),
+            Some("example.com:443:93.184.216.34")
+        )
+        .is_ok());
+        assert!(build_args(
+            &request("http://127.0.0.1:8787/health"),
+            Some("example.com:443:93.184.216.34")
+        )
+        .is_ok());
+        assert!(build_args(
+            &request("http://example.com"),
+            Some("example.com:443:93.184.216.34")
+        )
+        .is_err());
+        assert!(build_args(
+            &request("file:///etc/passwd"),
+            Some("example.com:443:93.184.216.34")
+        )
+        .is_err());
+        assert!(build_args(
+            &request("https://exa mple.com"),
+            Some("example.com:443:93.184.216.34")
+        )
+        .is_err());
     }
 
     #[test]
     fn bad_method_and_header_injection_rejected() {
         let mut bad = request("https://example.com");
         bad.method = "GET; rm -rf".into();
-        assert!(build_args(&bad).is_err());
+        assert!(build_args(&bad, None).is_err());
         let mut bad = request("https://example.com");
         bad.headers = vec![("X-Test".into(), "a\r\nInjected: 1".into())];
-        assert!(build_args(&bad).is_err());
+        assert!(build_args(&bad, None).is_err());
     }
 
     #[test]
@@ -330,6 +419,7 @@ mod tests {
         let denied = Response {
             status: 401,
             body: "key=secret".into(),
+            headers: Vec::new(),
         };
         let message = format!("{:?}", denied.ensure_ok());
         assert!(!message.contains("secret"));

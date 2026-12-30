@@ -229,7 +229,9 @@ fn fake_transport_proves_argv_hygiene() {
     .expect("script");
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("chmod");
 
-    let response = agentic_loop::http_client::send_via(
+    // Fake resolver: offline, pinned to a public IP (step 85).
+    let resolver = |_host: &str, _port: u16| Ok(vec!["93.184.216.34".parse().expect("ip")]);
+    let response = agentic_loop::http_client::send_pinned(
         &agentic_loop::http_client::Request {
             method: "POST".into(),
             url: "https://api.example.com/v1".into(),
@@ -237,6 +239,7 @@ fn fake_transport_proves_argv_hygiene() {
             body: Some(r#"{"message":"argv-prompt-marker"}"#.into()),
         },
         &script,
+        &resolver,
     );
     assert!(response.is_ok(), "{response:?}");
     let argv = std::fs::read_to_string(&argv_file).expect("argv");

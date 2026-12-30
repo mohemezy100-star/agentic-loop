@@ -55,6 +55,7 @@ pub mod router;
 pub mod server;
 pub mod skeleton;
 pub mod sse;
+pub mod ssrf;
 pub mod tasks;
 pub mod testgen;
 pub mod tool_output;

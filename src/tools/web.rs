@@ -70,30 +70,7 @@ pub fn validate_url(url: &str) -> Result<String> {
 }
 
 pub fn is_public_ip(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => {
-            !(v4.is_private()
-                || v4.is_loopback()
-                || v4.is_link_local() // includes 169.254.169.254 metadata
-                || v4.is_multicast()
-                || v4.is_broadcast()
-                || v4.is_unspecified()
-                || v4.octets()[0] == 0
-                || (v4.octets()[0] == 100 && (64..128).contains(&v4.octets()[1]))
-                || (v4.octets()[0] == 192 && v4.octets()[1] == 0)
-                || (v4.octets()[0] == 198 && (18..20).contains(&v4.octets()[1])))
-        }
-        IpAddr::V6(v6) => {
-            if let Some(v4) = v6.to_ipv4_mapped() {
-                return is_public_ip(IpAddr::V4(v4));
-            }
-            !(v6.is_loopback()
-                || v6.is_multicast()
-                || v6.is_unspecified()
-                || (v6.segments()[0] & 0xfe00) == 0xfc00 // unique local
-                || (v6.segments()[0] & 0xffc0) == 0xfe80) // link local
-        }
-    }
+    crate::ssrf::is_public_ip(ip)
 }
 
 /// Resolve the host; every address must be public.
@@ -133,26 +110,43 @@ pub fn check_redirect(from: &str, location: &str) -> Result<String> {
 }
 
 pub fn fetch(url: &str) -> Result<String> {
-    let host = validate_url(url)?;
-    check_resolved(&host)?;
-    let response = send(&Request {
-        method: "GET".into(),
-        url: url.to_string(),
-        headers: vec![("Accept".into(), "text/html,text/plain".into())],
-        body: None,
-    })?;
-    // Redirects are never followed blindly: the client exposes no
-    // Location header, so a 3xx fails closed instead of guessing.
-    if (300..400).contains(&response.status) {
-        return Err(Error::Blocked(format!(
-            "redirect not followed (status {})",
-            response.status
-        )));
+    // Manual redirects (max 5): curl never follows; every hop is
+    // re-validated and pinned inside http_client::send. Sensitive
+    // headers never cross hosts.
+    let mut current = url.to_string();
+    let mut headers = vec![("Accept".into(), "text/html,text/plain".into())];
+    for hop in 0..=crate::ssrf::MAX_REDIRECTS {
+        validate_url(&current)?;
+        let response = send(&Request {
+            method: "GET".into(),
+            url: current.clone(),
+            headers: headers.clone(),
+            body: None,
+        })?;
+        if !(300..400).contains(&response.status) {
+            if response.body.len() > MAX_RESPONSE_BYTES {
+                return Err(Error::Blocked("response over 2 MB refused".into()));
+            }
+            return Ok(format!("status={}\n{}", response.status, response.body));
+        }
+        if hop == crate::ssrf::MAX_REDIRECTS {
+            return Err(Error::Blocked("too many redirects".into()));
+        }
+        let location = response
+            .headers
+            .iter()
+            .find(|(name, _)| name == "location")
+            .map(|(_, value)| value.clone())
+            .ok_or_else(|| Error::Blocked("redirect without Location".into()))?;
+        let next = crate::ssrf::resolve_redirect(&current, &location)?;
+        let from_host = validate_url(&current)?;
+        let to_host = validate_url(&next)?;
+        if from_host != to_host {
+            headers.retain(|(name, _)| !crate::ssrf::is_sensitive_header(name));
+        }
+        current = next;
     }
-    if response.body.len() > MAX_RESPONSE_BYTES {
-        return Err(Error::Blocked("response over 2 MB refused".into()));
-    }
-    Ok(format!("status={}\n{}", response.status, response.body))
+    Err(Error::Blocked("too many redirects".into()))
 }
 
 fn handler(args: &Value) -> Result<String> {
