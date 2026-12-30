@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-73 — compression golden. Inputs: e2e, compressors, STATE.md, DONE 72 -> NEXT 73.
+74 — bench. Inputs: golden tests, STATE.md, DONE 73 -> NEXT 74.
 
 ## Progress ledger
 - 01 docs/SPEC.md e240aa7.
@@ -76,21 +76,22 @@
 - 70 docs/SUPPLY_CHAIN.md 3032dc7.
 - 71 tests/core_units.rs 0d113d9.
 - 72 tests/e2e.rs 9abc64a.
-- 73 tests/compression_golden.rs, 252 tests pass.
+- 73 tests/compression_golden.rs 0670de4.
+- 74 src/bin/bench.rs 79/300 lines, numeric results.
 
 ## Files changed
-- tests/compression_golden.rs (new, measured ratios)
+- src/bin/bench.rs (new, 20 reps median)
 - `STATE.md (updated)
 
 ## Decisions
-- Golden: required facts preserved in 100% of cases.
+- Bench: startup/index/compress/API ms + % saved.
 
 ## Gate evidence
 - `cargo fmt --check` clean, full suite 151+101 pass.
-- `cargo test compression_golden` ratios measured.
+- `cargo run --bin bench` prints numeric results.
 
 ## Known risks
 - ARCH stale; DNS TOCTOU.
 
 ## Next step
-74 — Next chained prompt (do not start until prompt 74 is given).
+75 — Next chained prompt (do not start until prompt 75 is given).
