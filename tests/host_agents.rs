@@ -170,8 +170,8 @@ fn schema_contract_all_14_tools() {
         ("agentic_tool_output", &["text"]),
         ("agentic_state_write", &["text"]),
         ("agentic_plan", &["goal", "steps"]),
-        ("agentic_gate", &["evidence", "goal", "verdict"]),
-        ("agentic_handoff", &["goal", "next", "verdict"]),
+        ("agentic_gate", &["evidence", "goal", "steps", "verdict"]),
+        ("agentic_handoff", &["goal", "next", "steps", "verdict"]),
         ("agentic_state_read", &[]),
     ];
     for (name, fields) in expected {
@@ -237,5 +237,39 @@ fn schema_contract_all_14_tools() {
         assert!(!response.contains("unknown field"), "{name}: {response}");
         assert!(response.contains("\"isError\":false"), "{name}: {response}");
     }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn recorded_gate_enforcement() {
+    use agentic_loop::host_cli::run;
+    let dir = std::env::temp_dir().join(format!("agentic-gate943-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("dir");
+    let steps = r#"[{"action":"a","gate":"t"}]"#;
+    let handoff = format!(r#"{{"goal":"g","steps":{steps},"verdict":"pass","next":"94.4"}}"#);
+    // No gate recorded.
+    assert_eq!(run("handoff", &dir, &handoff).0, 2);
+    // Failed gate recorded.
+    let gate_fail =
+        format!(r#"{{"goal":"g","steps":{steps},"verdict":"fail","evidence":"1 failed"}}"#);
+    assert_eq!(run("gate", &dir, &gate_fail).0, 0);
+    assert_eq!(run("handoff", &dir, &handoff).0, 2);
+    // Recorded pass, unchanged.
+    let gate_pass = format!(
+        r#"{{"goal":"g","steps":{steps},"verdict":"pass","evidence":"ok password=FAKEEXAMPLE123"}}"#
+    );
+    assert_eq!(run("gate", &dir, &gate_pass).0, 0);
+    let (code, out) = run("handoff", &dir, &handoff);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("DONE -> NEXT 94.4"));
+    // Changed steps.
+    let changed =
+        r#"{"goal":"g","steps":[{"action":"b","gate":"t"}],"verdict":"pass","next":"94.4"}"#;
+    assert_eq!(run("handoff", &dir, changed).0, 2);
+    // Evidence redacted, only in state.json.
+    let stored = std::fs::read_to_string(dir.join(".agentic/state.json")).expect("state.json");
+    assert!(!stored.contains("FAKEEXAMPLE123"));
+    assert!(stored.contains("gate_fingerprint"));
     let _ = std::fs::remove_dir_all(&dir);
 }

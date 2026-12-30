@@ -117,6 +117,17 @@ fn write_state_md(workspace: &Path, rendered: &str) -> Result<()> {
     std::fs::rename(&tmp, &target).map_err(Error::from)?;
     Ok(())
 }
+fn fingerprint(goal: &str, input: &Value) -> String {
+    let steps = input
+        .get("steps")
+        .cloned()
+        .unwrap_or(Value::Array(Vec::new()));
+    let body = json::stringify(&steps).unwrap_or_default();
+    format!(
+        "{:016x}",
+        crate::error::action_hash(&format!("{goal}\n{body}"))
+    )
+}
 fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
     match command {
         "compress" => {
@@ -354,6 +365,16 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
                     "gate needs goal, verdict pass/fail/blocked, evidence".into(),
                 ));
             }
+            let store = crate::persist::Store::open(workspace, ".agentic")?;
+            let mut snap = store.load().unwrap_or_default();
+            snap.gate_verdict = verdict.to_string();
+            snap.gate_evidence = redact(evidence).chars().take(500).collect();
+            snap.gate_unix = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            snap.gate_fingerprint = fingerprint(goal, input);
+            store.save(&snap)?;
             Ok(obj(vec![
                 ("command", text("gate")),
                 ("goal", text(goal)),
@@ -371,7 +392,23 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
                 )));
             }
             let store = crate::persist::Store::open(workspace, ".agentic")?;
-            if let Ok(snap) = store.load() {
+            let snap = store.load().unwrap_or_default();
+            if snap.gate_verdict.is_empty() {
+                return Err(Error::Blocked("handoff blocked: no recorded gate".into()));
+            }
+            if snap.gate_verdict != "pass" {
+                return Err(Error::Blocked(format!(
+                    "handoff blocked: recorded gate {}",
+                    snap.gate_verdict
+                )));
+            }
+            if snap.gate_fingerprint != fingerprint(goal, input) {
+                return Err(Error::Blocked(
+                    "handoff blocked: goal or steps changed since gate".into(),
+                ));
+            }
+            {
+                let snap = &snap;
                 if !snap.state_text.is_empty() {
                     let persisted_next = snap
                         .state_text
@@ -412,8 +449,8 @@ fn allowed_fields(command: &str) -> Option<&'static [&'static str]> {
         "state" => &[],
         "tool-output" | "state-write" => &["text"],
         "plan" => &["goal", "steps"],
-        "gate" => &["goal", "verdict", "evidence"],
-        "handoff" => &["goal", "verdict", "next"],
+        "gate" => &["goal", "steps", "verdict", "evidence"],
+        "handoff" => &["goal", "steps", "verdict", "next"],
         _ => return None,
     })
 }

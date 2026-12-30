@@ -11,6 +11,7 @@ fn persist_roundtrip_redacts_and_corrupt_fails_closed() {
             state_text: format!("x {secret}"),
             memory: vec!["a".into()],
             rendered_hash: String::new(),
+            ..Default::default()
         })
         .expect("save");
     let body = std::fs::read_to_string(store.file()).expect("read");

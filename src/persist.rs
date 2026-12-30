@@ -16,6 +16,10 @@ pub struct Snapshot {
     pub state_text: String,
     pub memory: Vec<String>,
     pub rendered_hash: String,
+    pub gate_verdict: String,
+    pub gate_evidence: String,
+    pub gate_unix: u64,
+    pub gate_fingerprint: String,
 }
 
 pub struct Store {
@@ -80,10 +84,23 @@ impl Store {
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_string();
+        let get_str = |key: &str| {
+            root.get(key)
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string()
+        };
         Ok(Snapshot {
             state_text,
             memory,
             rendered_hash,
+            gate_verdict: get_str("gate_verdict"),
+            gate_evidence: get_str("gate_evidence"),
+            gate_unix: match root.get("gate_unix") {
+                Some(Value::Number(n)) => *n as u64,
+                _ => 0,
+            },
+            gate_fingerprint: get_str("gate_fingerprint"),
         })
     }
 
@@ -97,6 +114,19 @@ impl Store {
             (
                 "rendered_hash".into(),
                 Value::String(snapshot.rendered_hash.clone()),
+            ),
+            (
+                "gate_verdict".into(),
+                Value::String(snapshot.gate_verdict.clone()),
+            ),
+            (
+                "gate_evidence".into(),
+                Value::String(redact(&snapshot.gate_evidence)),
+            ),
+            ("gate_unix".into(), Value::Number(snapshot.gate_unix as f64)),
+            (
+                "gate_fingerprint".into(),
+                Value::String(snapshot.gate_fingerprint.clone()),
             ),
             (
                 "memory".into(),

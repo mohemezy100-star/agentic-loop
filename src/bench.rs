@@ -127,6 +127,7 @@ pub fn deterministic(full: bool) -> (Value, Vec<String>) {
             state_text: format!("bench {secret}"),
             memory: vec!["bench-task-1".into()],
             rendered_hash: String::new(),
+            ..Default::default()
         })?;
         let body = std::fs::read_to_string(store.file()).map_err(crate::error::Error::from)?;
         if body.contains(&secret) {
