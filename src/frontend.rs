@@ -96,6 +96,10 @@ ul{margin:.25rem 0;padding-left:1.2rem}
     <h2 id="providers-h">Providers</h2>
     <ul id="providers"><li class="muted">loading…</li></ul>
   </section>
+  <section aria-labelledby="metrics-h">
+    <h2 id="metrics-h">Dashboard</h2>
+    <ul id="metrics"><li class="muted">loading…</li></ul>
+  </section>
   <section aria-labelledby="files-h">
     <h2 id="files-h">Workspace files</h2>
     <ul id="files"><li class="muted">loading…</li></ul>
@@ -134,6 +138,17 @@ async function refresh() {
     fill("approvals", approvals.approvals || [], (a) => a.id + " — " + a.action + " — " + a.decision);
     const providers = await api("/api/providers");
     fill("providers", providers.providers || [], (p) => p.name + (p.configured ? " (configured)" : " (no key)"));
+    const m = await api("/api/metrics");
+    fill("metrics", [
+      "runs: " + m.runs,
+      "steps verified: " + m.steps_verified,
+      "provider: " + (m.provider || "-"),
+      "model: " + (m.model || "-"),
+      "tokens raw/sent: " + m.raw_tokens + " / " + m.sent_tokens,
+      "cost (micro-$): " + m.cost_micros,
+      "compression saved: " + m.compression_saved_percent + "%",
+      "errors: " + m.errors
+    ], (line) => line);
     const files = await api("/api/files");
     fill("files", files.files || [], (f) => f);
   } catch (err) {
@@ -189,6 +204,8 @@ $("run-cancel").addEventListener("click", () => runControl("cancel"));
 $("run-resume").addEventListener("click", () => runControl("resume"));
 $("refresh").addEventListener("click", refresh);
 refresh();
+// Refresh at most once per second; no chart library.
+setInterval(refresh, 1000);
 </script>
 </body>
 </html>

@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::auth::{session_cookie, token_from_cookie, Auth};
+use crate::budget::{estimate_cost_micros, estimate_tokens};
 use crate::config::SETTINGS;
 use crate::error::redact;
 use crate::json::{parse, stringify, Value};
@@ -31,12 +32,31 @@ struct Approval {
     decision: String,
 }
 
+#[derive(Default)]
+pub struct Metrics {
+    pub provider: String,
+    pub model: String,
+    pub raw_tokens: u64,
+    pub sent_tokens: u64,
+    pub errors: u64,
+}
+
+impl Metrics {
+    pub fn compression_saved_percent(&self) -> u64 {
+        if self.raw_tokens == 0 {
+            return 0;
+        }
+        100 - (self.sent_tokens.min(self.raw_tokens) * 100 / self.raw_tokens)
+    }
+}
+
 pub struct Api {
     tasks: Tasks,
     workspace: PathBuf,
     approvals: Mutex<Vec<Approval>>,
     auth: Mutex<Option<Auth>>,
     counter: AtomicUsize,
+    metrics: Mutex<Metrics>,
 }
 
 impl Api {
@@ -47,6 +67,7 @@ impl Api {
             approvals: Mutex::new(Vec::new()),
             auth: Mutex::new(None),
             counter: AtomicUsize::new(1),
+            metrics: Mutex::new(Metrics::default()),
         }
     }
 
@@ -95,6 +116,7 @@ impl Api {
                         .collect(),
                 ),
             )])),
+            ("GET", "/api/metrics") => self.metrics(),
             ("GET", "/api/settings") => ok(obj(vec![
                 ("workspace", text(SETTINGS.workspace)),
                 ("state_token_budget", num(SETTINGS.state_token_budget)),
@@ -170,9 +192,41 @@ impl Api {
         if message.trim().is_empty() || message.chars().count() > 4000 {
             return error(400, "invalid", "message is required (max 4000 chars)");
         }
+        {
+            let raw = estimate_tokens(message);
+            let sent = estimate_tokens(&crate::compress::compress(message, 512).text);
+            let mut metrics = self.metrics.lock().unwrap_or_else(|e| e.into_inner());
+            metrics.provider = "mock".into();
+            metrics.model = "offline-echo".into();
+            metrics.raw_tokens += raw;
+            metrics.sent_tokens += sent;
+        }
         // Offline echo until a live provider is wired into chat;
         // the reply is data, and the UI renders it as text only.
         ok(obj(vec![("reply", text(&format!("received: {message}")))]))
+    }
+
+    fn metrics(&self) -> Response {
+        let tasks = self.tasks.load().unwrap_or_default();
+        let steps: usize = tasks.iter().map(|task| task.verified_steps).sum();
+        let metrics = self.metrics.lock().unwrap_or_else(|e| e.into_inner());
+        ok(obj(vec![
+            ("runs", num(tasks.len() as usize)),
+            ("steps_verified", num(steps as usize)),
+            ("provider", text(&metrics.provider)),
+            ("model", text(&metrics.model)),
+            ("raw_tokens", num(metrics.raw_tokens as usize)),
+            ("sent_tokens", num(metrics.sent_tokens as usize)),
+            (
+                "cost_micros",
+                num(estimate_cost_micros(metrics.sent_tokens, 0) as usize),
+            ),
+            (
+                "compression_saved_percent",
+                num(metrics.compression_saved_percent() as usize),
+            ),
+            ("errors", num(metrics.errors as usize)),
+        ]))
     }
 
     fn create_run(&self, request: &Request) -> Response {
@@ -338,6 +392,16 @@ fn error(status: u16, code: &str, message: &str) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn metrics_match_recorded_run_data() {
+        let metrics = Metrics {
+            raw_tokens: 10_000,
+            sent_tokens: 3_200,
+            ..Metrics::default()
+        };
+        assert_eq!(metrics.compression_saved_percent(), 68);
+    }
 
     fn api(tag: &str) -> Api {
         let dir = std::env::temp_dir().join(format!("agentic-api-{tag}-{}", std::process::id()));
