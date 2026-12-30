@@ -4,6 +4,9 @@
 
 # Local run state and logs (STATE.md itself is tracked)
 /audit.log
+/.agentic/
+.env
+
 *.tmp
 
 # Editor / OS noise

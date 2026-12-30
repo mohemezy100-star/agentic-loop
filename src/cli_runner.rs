@@ -193,6 +193,9 @@ fn spawn_core(
     name: &str,
 ) -> Result<RunOutput> {
     let mut command = Command::new(path);
+    // Never inherit the caller's cargo target dir: a verification
+    // command in another project must build in its own target.
+    command.env_remove("CARGO_TARGET_DIR");
     command.args(args);
     if let Some(cwd) = cwd {
         command.current_dir(cwd);
