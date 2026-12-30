@@ -50,6 +50,38 @@ impl Metrics {
     }
 }
 
+pub struct ProviderSettings {
+    pub base_url: String,
+    pub model: String,
+    pub temperature: f64,
+    pub budget_micros: u64,
+    pub key_env: String,
+}
+
+impl Default for ProviderSettings {
+    fn default() -> Self {
+        ProviderSettings {
+            base_url: "https://api.deepseek.com".into(),
+            model: "deepseek-chat".into(),
+            temperature: 0.2,
+            budget_micros: 5_000_000,
+            key_env: "DEEPSEEK_API_KEY".into(),
+        }
+    }
+}
+
+/// Masked key status: only the last 4 characters, never the key.
+pub fn masked_key(key_env: &str) -> String {
+    match std::env::var(key_env) {
+        Ok(value) if value.chars().count() > 4 => {
+            let last4: String = value.chars().skip(value.chars().count() - 4).collect();
+            format!("set ****{last4}")
+        }
+        Ok(_) => "set ****".into(),
+        Err(_) => "not set".into(),
+    }
+}
+
 pub struct Api {
     tasks: Tasks,
     workspace: PathBuf,
@@ -57,6 +89,7 @@ pub struct Api {
     auth: Mutex<Option<Auth>>,
     counter: AtomicUsize,
     metrics: Mutex<Metrics>,
+    provider: Mutex<ProviderSettings>,
 }
 
 impl Api {
@@ -68,6 +101,7 @@ impl Api {
             auth: Mutex::new(None),
             counter: AtomicUsize::new(1),
             metrics: Mutex::new(Metrics::default()),
+            provider: Mutex::new(ProviderSettings::default()),
         }
     }
 
@@ -120,6 +154,8 @@ impl Api {
             ("GET", "/api/explorer") => self.explorer(request),
             ("GET", "/api/file") => self.file(request),
             ("GET", "/api/diff") => self.diff(),
+            ("GET", "/api/provider-settings") => self.provider_settings(),
+            ("POST", "/api/provider-settings") => self.update_provider_settings(request),
             ("GET", "/api/settings") => ok(obj(vec![
                 ("workspace", text(SETTINGS.workspace)),
                 ("state_token_budget", num(SETTINGS.state_token_budget)),
@@ -269,6 +305,53 @@ impl Api {
             Ok(diff) => ok(obj(vec![("diff", text(&diff))])),
             Err(_) => ok(obj(vec![("diff", text("no diff available"))])),
         }
+    }
+
+    fn provider_settings(&self) -> Response {
+        let settings = self.provider.lock().unwrap_or_else(|e| e.into_inner());
+        ok(obj(vec![
+            ("base_url", text(&settings.base_url)),
+            ("model", text(&settings.model)),
+            ("temperature", Value::Number(settings.temperature)),
+            ("budget_micros", num(settings.budget_micros as usize)),
+            ("key_env", text(&settings.key_env)),
+            ("key_status", text(&masked_key(&settings.key_env))),
+        ]))
+    }
+
+    fn update_provider_settings(&self, request: &Request) -> Response {
+        let body = match strict_json(request) {
+            Ok(body) => body,
+            Err(response) => return response,
+        };
+        // Keys are never accepted or returned here: env only.
+        if body.get("api_key").is_some() || body.get("key").is_some() {
+            return error(400, "invalid", "keys come from the environment only");
+        }
+        let mut settings = self.provider.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(value) = body.get("base_url").and_then(Value::as_str) {
+            if !value.starts_with("https://") && !value.starts_with("http://127.0.0.1") {
+                return error(400, "invalid", "base_url must be https or localhost");
+            }
+            settings.base_url = value.to_string();
+        }
+        if let Some(value) = body.get("model").and_then(Value::as_str) {
+            settings.model = value.to_string();
+        }
+        if let Some(Value::Number(value)) = body.get("temperature") {
+            if !(0.0..=2.0).contains(value) {
+                return error(400, "invalid", "temperature must be 0..=2");
+            }
+            settings.temperature = *value;
+        }
+        if let Some(Value::Number(value)) = body.get("budget_micros") {
+            settings.budget_micros = value.max(0.0) as u64;
+        }
+        if let Some(value) = body.get("key_env").and_then(Value::as_str) {
+            settings.key_env = value.to_string();
+        }
+        drop(settings);
+        self.provider_settings()
     }
 
     fn metrics(&self) -> Response {
@@ -513,6 +596,24 @@ mod tests {
         }
         let ok = api.route(&request("GET", "/api/explorer", ""));
         assert_eq!(ok.status, 200);
+    }
+
+    #[test]
+    fn settings_never_return_full_secret() {
+        std::env::set_var("AGENTIC_TEST_KEY", "sk-testsecret1234wxyz");
+        assert_eq!(masked_key("AGENTIC_TEST_KEY"), "set ****wxyz");
+        let api = api("settings");
+        let update = api.route(&request(
+            "POST",
+            "/api/provider-settings",
+            r#"{"key_env":"AGENTIC_TEST_KEY","model":"m1","temperature":0.5}"#,
+        ));
+        assert_eq!(update.status, 200);
+        assert!(update.body.contains("****wxyz"));
+        assert!(!update.body.contains("sk-testsecret1234wxyz"));
+        let get = api.route(&request("GET", "/api/provider-settings", ""));
+        assert!(!get.body.contains("sk-testsecret"));
+        std::env::remove_var("AGENTIC_TEST_KEY");
     }
 
     fn api(tag: &str) -> Api {

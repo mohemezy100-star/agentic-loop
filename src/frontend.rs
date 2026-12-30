@@ -106,6 +106,21 @@ ul{margin:.25rem 0;padding-left:1.2rem}
     <button id="show-diff" type="button">Show diff</button>
     <pre id="viewer" aria-live="polite"></pre>
   </section>
+  <section aria-labelledby="provider-h">
+    <h2 id="provider-h">Provider settings</h2>
+    <form id="provider-form">
+      <label for="base-url">Base URL</label>
+      <input id="base-url" name="base_url" required>
+      <label for="model">Model</label>
+      <input id="model" name="model" required>
+      <label for="temperature">Temperature</label>
+      <input id="temperature" name="temperature" type="number" min="0" max="2" step="0.1">
+      <label for="budget">Budget (micro-$)</label>
+      <input id="budget" name="budget_micros" type="number" min="0">
+      <p class="muted" id="key-status">key: unknown</p>
+      <button type="submit">Save settings</button>
+    </form>
+  </section>
   <section aria-labelledby="files-h">
     <h2 id="files-h">Workspace files</h2>
     <ul id="files"><li class="muted">loading…</li></ul>
@@ -230,6 +245,26 @@ $("show-diff").addEventListener("click", async () => {
   const data = await api("/api/diff");
   $("viewer").textContent = data.diff;
 });
+async function loadProvider() {
+  const s = await api("/api/provider-settings");
+  $("base-url").value = s.base_url;
+  $("model").value = s.model;
+  $("temperature").value = s.temperature;
+  $("budget").value = s.budget_micros;
+  $("key-status").textContent = "key (" + s.key_env + "): " + s.key_status;
+}
+$("provider-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const s = await api("/api/provider-settings", {method: "POST", body: JSON.stringify({
+    base_url: $("base-url").value,
+    model: $("model").value,
+    temperature: Number($("temperature").value),
+    budget_micros: Number($("budget").value)
+  })});
+  $("key-status").textContent = "key (" + s.key_env + "): " + s.key_status;
+  $("status").textContent = "provider settings saved";
+});
+loadProvider();
 loadExplorer("");
 $("refresh").addEventListener("click", refresh);
 refresh();

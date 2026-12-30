@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-47 — explorer + diff. Inputs verified: dashboard files, `src/tools/read.rs`, `STATE.md`, marker DONE 46 -> NEXT 47.
+48 — provider settings. Inputs verified: explorer files, `src/config.rs`, `STATE.md`, marker DONE 47 -> NEXT 48.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -50,23 +50,24 @@
 - 44 `src/frontend.rs` pushed `f03e368`.
 - 45 chat + run controls pushed `3938457`.
 - 46 dashboard metrics pushed `6284dd4`.
-- 47 read-only explorer + diff viewer, max 500 listed, 120 tests pass.
+- 47 explorer + diff pushed `d03d423`.
+- 48 provider settings UI/API, masked key only, 121 tests pass.
 
 ## Files changed
-- `src/frontend.rs`, `src/api.rs` (explorer/file/diff)
+- `src/frontend.rs`, `src/api.rs` (provider-settings)
 - `STATE.md` (updated)
 
 ## Decisions
-- Explorer: workspace-only paths, read-only, numbered lines, diff viewer.
+- Provider settings: base URL/model/temperature/budget, key env-only masked last 4.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 120/120 pass.
-- `cargo test explorer` 1/1: traversal/encoded/absolute paths 403.
+- `cargo fmt --check` clean, full suite 121/121 pass.
+- `cargo test settings` pass; responses contain no full secret.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-48 — Next chained prompt (do not start until prompt 48 is given).
+49 — Next chained prompt (do not start until prompt 49 is given).
