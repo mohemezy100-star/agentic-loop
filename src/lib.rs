@@ -19,5 +19,6 @@ pub mod prompt;
 pub mod rag;
 pub mod redact;
 pub mod safe_write;
+pub mod sha256;
 pub mod skeleton;
 pub mod tool_output;

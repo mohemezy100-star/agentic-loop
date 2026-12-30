@@ -116,8 +116,14 @@ fn fingerprint(goal: &str, input: &Value) -> String {
         .unwrap_or(Value::Array(Vec::new()));
     let body = json::stringify(&steps).unwrap_or_default();
     format!(
-        "{:016x}",
-        crate::error::action_hash(&format!("{goal}\n{body}"))
+        "sha256:{}",
+        crate::sha256::sha256_hex(
+            format!(
+                "{goal}
+{body}"
+            )
+            .as_bytes()
+        )
     )
 }
 fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
@@ -393,6 +399,11 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
                     "handoff blocked: recorded gate {}",
                     snap.gate_verdict
                 )));
+            }
+            if !snap.gate_fingerprint.starts_with("sha256:") {
+                return Err(Error::Blocked(
+                    "handoff blocked: old fingerprint record, rerun gate".into(),
+                ));
             }
             if snap.gate_fingerprint != fingerprint(goal, input) {
                 return Err(Error::Blocked(
