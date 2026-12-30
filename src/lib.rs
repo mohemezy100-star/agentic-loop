@@ -12,6 +12,7 @@
 #![forbid(unsafe_code)]
 
 pub mod budget;
+pub mod compress;
 pub mod config;
 pub mod context;
 pub mod error;

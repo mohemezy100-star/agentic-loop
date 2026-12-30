@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-13 — `src/context.rs`. Inputs verified: `src/budget.rs`, `STATE.md`, marker DONE 12 -> NEXT 13.
+14 — `src/compress.rs`. Inputs verified: `src/context.rs`, `STATE.md`, marker DONE 13 -> NEXT 14.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -16,14 +16,16 @@
 - 10 `src/http_client.rs` pushed `afa5625`.
 - 11 `src/types.rs` pushed `5cfafc3`.
 - 12 `src/budget.rs` pushed `c264e9d`.
-- 13 `src/context.rs` 203/280 lines, priority packing, never over budget, 31 tests total pass.
+- 13 `src/context.rs` pushed `fdde65f`.
+- 14 `src/compress.rs` 207/320 lines, extractive + dedup + fact retention + metrics, 35 tests total pass.
 
 ## Files changed
-- `src/context.rs` (new), `src/lib.rs` (registers `context`)
+- `src/compress.rs` (new), `src/lib.rs` (registers `compress`)
 - `STATE.md` (updated)
 
 ## Decisions
-- Context priority: rules > state > code signatures/diffs > recent > old chat; truncation marked, drops reported.
+- Compress: verbatim lines only, scored by paths/numbers/errors/decisions/test names; dedup before scoring; metrics reported.
+- Context priority: rules > state > code > recent > old chat; drops reported.
 - Budget: chars/4, micro-dollar cost; 90% summary-only, 100% hard stop.
 - Types: private fields; `ToolResult` only from an existing `ToolCall`.
 - HTTP via curl, no shell: https-only (http localhost), TLS 1.2+, headers in 0600 temp config, body on stdin.
@@ -34,12 +36,12 @@
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 31/31 pass.
-- `cargo test context` 4/4: priority order, budgets 0..500 never exceeded, code outranks old chat.
+- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 35/35 pass.
+- `cargo test compress` 4/4: paths/numbers/errors/decisions/test names survive; ~10k tokens -> <=3,500 keeping failing test.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet; add in a docs step. Requires system curl at runtime; self-signed certs fail closed by design.
 
 ## Next step
-14 — Next chained prompt (do not start until prompt 14 is given).
+15 — Next chained prompt (do not start until prompt 15 is given).
