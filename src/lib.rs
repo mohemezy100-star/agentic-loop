@@ -24,6 +24,7 @@ pub mod executor;
 pub mod http_client;
 pub mod json;
 pub mod log;
+pub mod memory;
 pub mod planner;
 pub mod provider;
 pub mod providers;

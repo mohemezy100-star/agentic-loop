@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-37 — `src/tools/web.rs`. Inputs verified: `src/http_client.rs`, `src/tools/mod.rs`, `STATE.md`, marker DONE 36 -> NEXT 37.
+38 — `src/memory.rs`. Inputs verified: `src/json.rs`, `src/compress.rs`, `STATE.md`, marker DONE 37 -> NEXT 38.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -40,27 +40,28 @@
 - 34 `src/tools/search.rs` pushed `6bd3bec`.
 - 35 `src/tools/run.rs` pushed `b5a7d42`.
 - 36 `src/tools/git.rs` pushed `4a66b01`.
-- 37 `src/tools/web.rs` 167/280 lines, HTTPS fetch with SSRF protection, 104 tests pass.
+- 37 `src/tools/web.rs` pushed `fa53241`.
+- 38 `src/memory.rs` 233/300 lines, JSONL memory with ranked recall, 106 tests pass.
 
 ## Files changed
-- `src/tools/web.rs` (new), `src/tools/mod.rs` (registers `web`)
+- `src/memory.rs` (new), `src/lib.rs` (registers `memory`)
 - `STATE.md` (updated)
 
 ## Decisions
-- Web: https-only, private/metadata hosts + private DNS rejected, >2MB refused, no redirects.
-- Git: commit needs approval, no push/credentials.
+- Memory: append-only JSONL, hashed dedup, tags/ts, recall <=8 in 1200 tokens, secrets refused.
+- Web: https-only, private/metadata rejected.
 - Retry/compression/budget: auth never retried; verbatim facts; 90% summary-only.
 - HTTP via curl no shell https-only; JSON strict; one redacting `Error` enum.
 - SETTINGS block in `config.rs`; secrets env-only, named missing/empty errors, redacted `Secret`.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 104/104 pass.
-- `cargo test web` 2/2: metadata/private/localhost rejected, public shape allowed.
+- `cargo fmt --check` clean, full suite 106/106 pass.
+- `cargo test memory` 2/2: duplicates collapse, secrets never stored, recall ranked/capped.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-38 — Next chained prompt (do not start until prompt 38 is given).
+39 — Next chained prompt (do not start until prompt 39 is given).
