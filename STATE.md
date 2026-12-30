@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-17 — `src/executor.rs`. Inputs verified: `src/planner.rs`, `src/tool_output.rs`, `STATE.md`, marker DONE 16 -> NEXT 17.
+18 — `src/verifier.rs`. Inputs verified: `src/executor.rs`, `docs/SPEC.md`, `STATE.md`, marker DONE 17 -> NEXT 18.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -20,14 +20,16 @@
 - 14 `src/compress.rs` pushed `5c13550`.
 - 15 `src/tool_output.rs` pushed `d59a083`.
 - 16 `src/planner.rs` pushed `a756b2e`.
-- 17 `src/executor.rs` 213/280 lines, one validated step via dispatcher trait, no shell/fs, 45 tests total pass.
+- 17 `src/executor.rs` pushed `8335bb8`.
+- 18 `src/verifier.rs` 164/240 lines, evidence-only verdicts, 49 tests total pass.
 
 ## Files changed
-- `src/executor.rs` (new), `src/lib.rs` (registers `executor`)
+- `src/verifier.rs` (new), `src/lib.rs` (registers `verifier`)
 - `STATE.md` (updated)
 
 ## Decisions
-- Executor: validates plan, high-risk needs approval, exactly one dispatch, compressed output + changed paths + diff only.
+- Verifier: no pass without evidence; tests need recorded exit 0, files in changed list, criteria in evidence.
+- Executor: one validated dispatch, high-risk needs approval.
 - Planner: action/files/risk/verification per step, max 12.
 - Tool output: head/tail/errors/repeats, cap 120 lines.
 - Compress: verbatim lines, fact-scored, dedup, metrics.
@@ -42,12 +44,12 @@
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 45/45 pass.
-- `cargo test executor` 4/4: exactly one dispatch, high-risk denied unapproved, diff/paths extracted; grep: no shell/fs in executor.
+- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 49/49 pass.
+- `cargo test verifier` 4/4: full evidence passes; missing exit code/file/diff/criterion and failed tool all rejected.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet; add in a docs step. Requires system curl at runtime; self-signed certs fail closed by design.
 
 ## Next step
-18 — Next chained prompt (do not start until prompt 18 is given).
+19 — Next chained prompt (do not start until prompt 19 is given).
