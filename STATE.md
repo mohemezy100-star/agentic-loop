@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-27 — `src/router.rs`. Inputs verified: provider files, `src/budget.rs`, `STATE.md`, marker DONE 26 -> NEXT 27.
+28 — `src/sse.rs`. Inputs verified: `src/provider.rs`, `STATE.md`, marker DONE 27 -> NEXT 28.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -30,16 +30,17 @@
 - 24 `src/providers/ollama.rs` pushed `5518390`.
 - 25 `src/cli_agents.rs` pushed `b3cb3af`.
 - 26 `src/cli_runner.rs` pushed `c0c33c4`.
-- 27 `src/router.rs` 189/240 lines, deterministic routing with logged reasons, 77 tests pass.
+- 27 `src/router.rs` pushed `546c8e2`.
+- 28 `src/sse.rs` 170/240 lines, incremental SSE parser 256KB cap, 81 tests pass.
 
 ## Files changed
-- `src/router.rs` (new), `src/lib.rs` (registers `router`)
+- `src/sse.rs` (new), `src/lib.rs` (registers `sse`)
 - `STATE.md` (updated)
 
 ## Decisions
-- Router: compression cheapest, security strongest (>=80), failures>=3/context filter fallback, budget>=90% cheapest, reason logged.
+- SSE: raw-byte buffer, decode only complete events (split UTF-8 safe), 256KB cap, comments/multiline/CRLF.
+- Router: compression cheapest, security strongest, fallback on failures/context.
 - CLI runner: approved only, argv+stdin, no shell.
-- CLI discovery: stat only, never executed.
 - Ollama: loopback only by default.
 - Anthropic: tool_use -> ToolCall, 30s timeout.
 - OpenAI-compat: base URL+model switch; strict JSON.
@@ -51,12 +52,12 @@
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 77/77 pass.
-- `cargo test router` 4/4: cheap/strong/fallback routes, tight budget cheapest, deterministic.
+- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 81/81 pass.
+- `cargo test sse` 4/4 new: 3-chunk token once, partial UTF-8, CRLF fields, oversize rejected.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-28 — Next chained prompt (do not start until prompt 28 is given).
+29 — Next chained prompt (do not start until prompt 29 is given).
