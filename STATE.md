@@ -1,7 +1,7 @@
 # STATE
 
 ## Done
-76 — cross-platform. Inputs: gates, STATE.md, DONE 75 -> NEXT 76.
+77 — run scripts. Inputs: platform, main, STATE.md, DONE 76 -> NEXT 77.
 
 ## Ledger
 - 01 docs/SPEC.md e240aa7.
@@ -79,21 +79,22 @@
 - 73 tests/compression_golden.rs 0670de4.
 - 74 src/bin/bench.rs 526073d.
 - 75 fmt/clippy/test ec41c61.
-- 76 cross-platform audited.
+- 76 cross-platform 2327963.
+- 77 run.sh + run.ps1, release + URL verified.
 
 ## Files
-- cli_agents + tools/mod (paths, exe discovery)
+- run.sh, run.ps1 (new, first-run checks)
 - `STATE.md (updated)
 
 ## Decisions
-- Spaces/Arabic paths work; no slash/exe assumption.
+- No downloads/admin; secrets never printed.
 
 ## Gate
 - `cargo fmt --check` clean, full suite 151+101 pass.
-- `cargo test` succeeds; checklist in reply.
+- Release build + local URL + health ok.
 
 ## Risks
 - ARCH stale; DNS TOCTOU.
 
 ## Next
-77 — Next chained prompt (do not start until prompt 77 is given).
+78 — Next chained prompt (do not start until prompt 78 is given).
