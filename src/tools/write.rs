@@ -86,6 +86,15 @@ fn target_path(workspace: &Path, path: &str) -> Result<PathBuf> {
     }
     let root = workspace.canonicalize().map_err(Error::from)?;
     let candidate = root.join(path);
+    // A symlink target is denied outright: writing through or
+    // replacing a link is never a legitimate workspace write.
+    if candidate
+        .symlink_metadata()
+        .map(|meta| meta.file_type().is_symlink())
+        .unwrap_or(false)
+    {
+        return Err(Error::Denied(format!("path escapes the workspace: {path}")));
+    }
     let parent = candidate
         .parent()
         .ok_or_else(|| Error::Invalid(format!("bad path: {path}")))?;

@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-63 — `src/redact.rs`. Inputs: injection/log/memory, `STATE.md`, DONE 62 -> NEXT 63.
+64 — traversal tests. Inputs: redact, fs tools, `STATE.md`, DONE 63 -> NEXT 64.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` `e240aa7`.
@@ -66,22 +66,23 @@
 - 60 `src/project_gen.rs` `3f5fea7`.
 - 61 `docs/THREAT_MODEL.md` `e975a6a`.
 - 62 `src/injection.rs` `53a3c8b`.
-- 63 `src/redact.rs` 98/240 lines, masking wired, 148 tests pass.
+- 63 `src/redact.rs` `d437098`.
+- 64 `tests/traversal.rs` 94/300 lines, symlink write fixed, 152 tests pass.
 
 ## Files changed
-- `src/redact.rs` (new), log/memory/prompt/api, `src/lib.rs`
+- `tests/traversal.rs` (new), `src/tools/write.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- Redact: one masker for logs, memory, prompts, API.
+- Traversal: encoded/absolute/symlink denied; temp dirs only.
 - STATE budget 700 units, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 148/148 pass.
-- `cargo test redact` passes across logs/memory/prompts/API.
+- `cargo fmt --check` clean, full suite 148+4 pass.
+- `cargo test traversal` 4/4 in temp dirs; weakness fixed.
 
 ## Known risks
 - ARCH stale; curl required.
 
 ## Next step
-64 — Next chained prompt (do not start until prompt 64 is given).
+65 — Next chained prompt (do not start until prompt 65 is given).
