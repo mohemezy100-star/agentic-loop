@@ -18,10 +18,14 @@ fn main() {
             std::process::exit(agentic_loop::mcp::run_stdio(&workspace));
         }
         Some("--help") | Some("-h") if args.len() == 1 => {
-            println!("agentic-loop 0.3.0 Host-Only Edition\nWorks only inside MCP host agents as an MCP stdio server.\nNo arguments: MCP stdio (host-launched). --help/--version: diagnostics only.");
+            println!(
+                "agentic-loop {} Host-Only Edition",
+                env!("CARGO_PKG_VERSION")
+            );
+            println!("\nWorks only inside MCP host agents as an MCP stdio server.\nNo arguments: MCP stdio (host-launched). --help/--version: diagnostics only.");
         }
         Some("--version") | Some("-V") if args.len() == 1 => {
-            println!("agentic-loop 0.3.0");
+            println!("agentic-loop {}", env!("CARGO_PKG_VERSION"));
         }
         Some(other) => {
             eprintln!("unknown invocation: {other}. agentic-loop works only inside an MCP host agent; use --help or --version for diagnostics.");
