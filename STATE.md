@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-54 — `src/index.rs`. Inputs verified: `src/skeleton.rs`, `src/tools/search.rs`, `STATE.md`, marker DONE 53 -> NEXT 54.
+55 — `src/rag.rs`. Inputs verified: `src/index.rs`, `src/context.rs`, `STATE.md`, marker DONE 54 -> NEXT 55.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` `e240aa7`.
@@ -57,22 +57,23 @@
 - 51 `src/prompt.rs` `dbd168a`.
 - 52 `src/examples.rs` `4dd4a5c`.
 - 53 `src/skeleton.rs` `f2af2e5`.
-- 54 `src/index.rs` 200/340 lines, incremental index, 132 tests pass.
+- 54 `src/index.rs` `083dffb`.
+- 55 `src/rag.rs` 191/360 lines, BM25 max 8 chunks/2000 tokens, 134 tests pass.
 
 ## Files changed
-- `src/index.rs` (new), `src/skeleton.rs`, `src/lib.rs`
+- `src/rag.rs` (new), `src/lib.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- Index: content hash, symbols, crate edges, cached skeleton per file.
+- RAG: overlapping chunks, BM25 ranking, token-capped results.
 - STATE budget 700 units, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 132/132 pass.
-- `cargo test index` 2/2: 1 of 500 changed reindexes exactly 1.
+- `cargo fmt --check` clean, full suite 134/134 pass.
+- `cargo test rag` 2/2: session expiry ranks auth first; limits held.
 
 ## Known risks
 - ARCH stale; curl required.
 
 ## Next step
-55 — Next chained prompt (do not start until prompt 55 is given).
+56 — Next chained prompt (do not start until prompt 56 is given).

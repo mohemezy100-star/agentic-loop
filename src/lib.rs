@@ -37,6 +37,7 @@ pub mod policy;
 pub mod prompt;
 pub mod provider;
 pub mod providers;
+pub mod rag;
 pub mod retry;
 pub mod router;
 pub mod server;
