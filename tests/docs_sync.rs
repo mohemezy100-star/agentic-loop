@@ -41,8 +41,14 @@ fn metadata_and_state_are_current() {
             .count(),
         1
     );
-    assert!(state.contains("Done through 101"));
-    assert!(state.contains("Next: 102 clean clone rebuild"));
+    let done: u32 = state
+        .split("Done through ")
+        .nth(1)
+        .and_then(|s| s.split_whitespace().next())
+        .and_then(|s| s.trim_end_matches('.').parse().ok())
+        .unwrap_or(0);
+    assert!(done >= 102);
+    assert!(state.contains(&format!("Next: {}", done + 1)));
 }
 
 #[test]
