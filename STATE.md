@@ -45,8 +45,7 @@
 - Loop: budget+cancel every iteration; verified-only completion.
 - Tool output cap 120 lines; compress verbatim/fact-scored; context priority rules>state>code>recent>old.
 - Budget chars/4, 90% summary-only, 100% hard stop; types private fields.
-- HTTP via curl no shell, https-only/TLS 1.2+; JSON strict; log events capped 240 chars.
-- One `Error` enum + `Result<T>`; Display redacts; HTTP 401/403 -> safe `Error::Auth`.
+- HTTP via curl no shell https-only; JSON strict; one redacting `Error` enum.
 - SETTINGS block in `config.rs`; secrets env-only, named missing/empty errors, redacted `Secret`.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
