@@ -66,7 +66,7 @@ impl Event {
         );
         if !self.msg.trim().is_empty() {
             line.push_str(" msg=");
-            line.push_str(&clean(&crate::error::redact(&self.msg)));
+            line.push_str(&clean(&crate::redact::redact(&self.msg)));
         }
         truncate_chars(&line, MAX_EVENT_CHARS)
     }

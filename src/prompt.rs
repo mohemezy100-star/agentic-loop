@@ -8,6 +8,7 @@
 use crate::budget::estimate_tokens;
 use crate::compress::compress;
 use crate::error::{Error, Result};
+use crate::redact::redact;
 
 // ============================ SETTINGS ============================
 pub const DEFAULT_CONTEXT_BUDGET_TOKENS: u64 = 1200;
@@ -97,7 +98,7 @@ in production code, least code, no duplicated logic, keep the project compiling"
             prompt.push_str("\nCONTEXT (compressed):\n");
             prompt.push_str(&compressed.text);
         }
-        Ok(prompt)
+        Ok(redact(&prompt))
     }
 
     pub fn estimated_tokens(&self) -> Result<u64> {

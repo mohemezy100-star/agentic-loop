@@ -13,9 +13,9 @@ use std::sync::{Arc, Mutex};
 use crate::auth::{session_cookie, token_from_cookie, Auth};
 use crate::budget::{estimate_cost_micros, estimate_tokens};
 use crate::config::SETTINGS;
-use crate::error::redact;
 use crate::json::{parse, stringify, Value};
 use crate::policy::{classify, Decision};
+use crate::redact::redact;
 use crate::server::{Handler, Request, Response};
 use crate::tasks::{Task, Tasks};
 

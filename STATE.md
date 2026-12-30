@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-62 — `src/injection.rs`. Inputs: THREAT_MODEL, context, `STATE.md`, marker DONE 61 -> NEXT 62.
+63 — `src/redact.rs`. Inputs: injection/log/memory, `STATE.md`, DONE 62 -> NEXT 63.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` `e240aa7`.
@@ -65,22 +65,23 @@
 - 59 `src/refactor.rs` `740fba9`.
 - 60 `src/project_gen.rs` `3f5fea7`.
 - 61 `docs/THREAT_MODEL.md` `e975a6a`.
-- 62 `src/injection.rs` 124/280 lines, trust separation, 146 tests pass.
+- 62 `src/injection.rs` `53a3c8b`.
+- 63 `src/redact.rs` 98/240 lines, masking wired, 148 tests pass.
 
 ## Files changed
-- `src/injection.rs` (new), `src/context.rs`, `src/lib.rs`
+- `src/redact.rs` (new), log/memory/prompt/api, `src/lib.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- Injection: untrusted fenced as data; context wires trust per item.
+- Redact: one masker for logs, memory, prompts, API.
 - STATE budget 700 units, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 146/146 pass.
-- `cargo test injection` passes: untrusted cannot grant permission.
+- `cargo fmt --check` clean, full suite 148/148 pass.
+- `cargo test redact` passes across logs/memory/prompts/API.
 
 ## Known risks
 - ARCH stale; curl required.
 
 ## Next step
-63 — Next chained prompt (do not start until prompt 63 is given).
+64 — Next chained prompt (do not start until prompt 64 is given).

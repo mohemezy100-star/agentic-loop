@@ -40,6 +40,7 @@ pub mod prompt;
 pub mod provider;
 pub mod providers;
 pub mod rag;
+pub mod redact;
 pub mod refactor;
 pub mod repair;
 pub mod retry;

@@ -14,8 +14,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::budget::estimate_tokens;
 use crate::critic::action_hash;
-use crate::error::{redact, Error, Result};
+use crate::error::{Error, Result};
 use crate::json::{parse, stringify, Value};
+use crate::redact::redact;
 
 // ============================ SETTINGS ============================
 pub const MAX_RECALL_ITEMS: usize = 8;
