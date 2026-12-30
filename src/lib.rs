@@ -26,6 +26,7 @@ pub mod events;
 pub mod examples;
 pub mod executor;
 pub mod frontend;
+pub mod host_cli;
 pub mod http_client;
 pub mod http_headers;
 pub mod index;

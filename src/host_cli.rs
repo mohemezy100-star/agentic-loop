@@ -1,0 +1,365 @@
+//! Host CLI: existing layer functions for a host agent, JSON in/out.
+//!
+//! Usage: `agentic-loop host <command>` reads one JSON object from
+//! stdin and writes one JSON object to stdout. Commands: compress,
+//! context, skeleton, index, rag, prompt, memory-store,
+//! memory-recall, state. No network, no API keys; file paths are
+//! workspace-relative and confined. Errors are named JSON:
+//! `{"error":{"code":"...","message":"..."}}` with exit code 2.
+//! The host provides model and execution; this only computes.
+
+use std::io::Read;
+use std::path::Path;
+
+use crate::budget::estimate_tokens;
+use crate::context::{pack, Item, Kind};
+use crate::error::{redact, Error, Result};
+use crate::json::{self, Value};
+use crate::prompt::PromptSpec;
+
+// ============================ SETTINGS ============================
+// Largest stdin JSON accepted from the host.
+pub const MAX_INPUT_BYTES: usize = 4 * 1024 * 1024;
+// Default budgets when the host does not pass one.
+pub const DEFAULT_COMPRESS_TOKENS: u64 = 500;
+// ==================================================================
+
+fn text(value: &str) -> Value {
+    Value::String(value.to_string())
+}
+fn num(value: u64) -> Value {
+    Value::Number(value as f64)
+}
+fn obj(fields: Vec<(&str, Value)>) -> Value {
+    Value::Object(
+        fields
+            .into_iter()
+            .map(|(key, value)| (key.to_string(), value))
+            .collect(),
+    )
+}
+fn req_str<'a>(input: &'a Value, name: &str) -> Result<&'a str> {
+    input
+        .get(name)
+        .and_then(Value::as_str)
+        .ok_or_else(|| Error::Invalid(format!("missing string field: {name}")))
+}
+fn opt_u64(input: &Value, name: &str, default: u64) -> u64 {
+    match input.get(name) {
+        Some(Value::Number(value)) if *value >= 0.0 => *value as u64,
+        _ => default,
+    }
+}
+
+/// Read a workspace-confined text file (traversal/symlink-safe).
+fn read_workspace(workspace: &Path, path: &str) -> Result<String> {
+    let resolved = crate::tools::read::resolve(workspace, path)?;
+    let bytes = std::fs::read(&resolved).map_err(Error::from)?;
+    if bytes.len() > crate::limits::MAX_FILE_BYTES as usize || bytes.contains(&0) {
+        return Err(Error::Invalid(format!("file refused: {path}")));
+    }
+    String::from_utf8(bytes).map_err(|_| Error::Invalid(format!("not UTF-8 text: {path}")))
+}
+
+/// Files from `files:[{path,source}]` and/or `paths:[...]` (read
+/// inside the workspace). At least one file is required.
+fn files(workspace: &Path, input: &Value) -> Result<Vec<(String, String)>> {
+    let mut out = Vec::new();
+    if let Some(Value::Array(items)) = input.get("files") {
+        for item in items {
+            out.push((
+                req_str(item, "path")?.to_string(),
+                req_str(item, "source")?.to_string(),
+            ));
+        }
+    }
+    if let Some(Value::Array(paths)) = input.get("paths") {
+        for path in paths {
+            let path = path
+                .as_str()
+                .ok_or_else(|| Error::Invalid("paths must be strings".into()))?;
+            out.push((path.to_string(), read_workspace(workspace, path)?));
+        }
+    }
+    if out.is_empty() {
+        return Err(Error::Invalid("missing files or paths".into()));
+    }
+    Ok(out)
+}
+
+fn kind(name: &str) -> Result<Kind> {
+    match name {
+        "rules" => Ok(Kind::Rules),
+        "state" => Ok(Kind::State),
+        "code" => Ok(Kind::Code),
+        "recent" => Ok(Kind::RecentMessage),
+        "history" => Ok(Kind::OldChat),
+        other => Err(Error::Invalid(format!("unknown context kind: {other}"))),
+    }
+}
+
+fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
+    match command {
+        "compress" => {
+            let budget = opt_u64(input, "budget_tokens", DEFAULT_COMPRESS_TOKENS);
+            let done = crate::compress::compress(req_str(input, "text")?, budget);
+            Ok(obj(vec![
+                ("text", text(&done.text)),
+                ("before_tokens", num(done.before_tokens)),
+                ("after_tokens", num(done.after_tokens)),
+                ("kept_percent", num(done.kept_percent)),
+            ]))
+        }
+        "context" => {
+            let raw = match input.get("items") {
+                Some(Value::Array(items)) => items,
+                _ => return Err(Error::Invalid("missing array field: items".into())),
+            };
+            let mut items = Vec::new();
+            for item in raw {
+                let parsed = Item::new(
+                    kind(req_str(item, "kind")?)?,
+                    req_str(item, "title")?,
+                    req_str(item, "body")?,
+                )
+                .aged(opt_u64(item, "age", 0) as u32);
+                items.push(parsed);
+            }
+            let budget = opt_u64(
+                input,
+                "budget_tokens",
+                crate::context::DEFAULT_BUDGET_TOKENS,
+            );
+            let packed = pack(&items, budget);
+            Ok(obj(vec![
+                ("text", text(&packed.text)),
+                ("tokens_used", num(packed.tokens_used)),
+                ("included", num(packed.included as u64)),
+                ("truncated", num(packed.truncated as u64)),
+                (
+                    "dropped",
+                    Value::Array(packed.dropped.iter().map(|d| text(d)).collect()),
+                ),
+            ]))
+        }
+        "skeleton" => {
+            let source = match input.get("source").and_then(Value::as_str) {
+                Some(source) => source.to_string(),
+                None => read_workspace(workspace, req_str(input, "path")?)?,
+            };
+            let skeleton = crate::skeleton::extract(&source);
+            Ok(obj(vec![
+                ("text", text(&skeleton.text)),
+                ("before_tokens", num(skeleton.before_tokens)),
+                ("after_tokens", num(skeleton.after_tokens)),
+                ("reduction_percent", num(skeleton.reduction_percent)),
+            ]))
+        }
+        "index" => {
+            let mut index = crate::index::Index::new();
+            let parsed = index.update_all(&files(workspace, input)?);
+            let symbol = input.get("symbol").and_then(Value::as_str).unwrap_or("");
+            let paths: Vec<Value> = if symbol.is_empty() {
+                Vec::new()
+            } else {
+                index.find_symbol(symbol).iter().map(|p| text(p)).collect()
+            };
+            Ok(obj(vec![
+                ("parsed", num(parsed as u64)),
+                ("symbol", text(symbol)),
+                ("paths", Value::Array(paths)),
+            ]))
+        }
+        "rag" => {
+            let mut rag = crate::rag::Rag::new();
+            for (path, source) in files(workspace, input)? {
+                rag.add_file(&path, &source);
+            }
+            let hits = rag.search(req_str(input, "query")?);
+            Ok(obj(vec![(
+                "hits",
+                Value::Array(
+                    hits.iter()
+                        .map(|hit| {
+                            obj(vec![
+                                ("path", text(&hit.chunk.path)),
+                                ("start_line", num(hit.chunk.start_line as u64)),
+                                ("score", Value::Number(hit.score)),
+                                ("text", text(&hit.chunk.text)),
+                            ])
+                        })
+                        .collect(),
+                ),
+            )]))
+        }
+        "prompt" => {
+            let mut spec = PromptSpec::coding(
+                req_str(input, "task")?,
+                req_str(input, "input")?,
+                req_str(input, "output")?,
+                req_str(input, "gate")?,
+            );
+            if let Some(context) = input.get("context").and_then(Value::as_str) {
+                spec.context = context.to_string();
+            }
+            let built = spec.build()?;
+            Ok(obj(vec![
+                ("prompt", text(&built)),
+                ("tokens", num(estimate_tokens(&built))),
+            ]))
+        }
+        "memory-store" | "memory-recall" => {
+            let memory = crate::memory::Memory::new(&workspace.join(crate::memory::DEFAULT_FILE));
+            if command == "memory-store" {
+                let tags: Vec<&str> = match input.get("tags") {
+                    Some(Value::Array(items)) => items.iter().filter_map(Value::as_str).collect(),
+                    _ => Vec::new(),
+                };
+                let stored = memory.store(req_str(input, "text")?, &tags)?;
+                Ok(obj(vec![("stored", Value::Bool(stored))]))
+            } else {
+                let records = memory.recall(req_str(input, "query")?)?;
+                Ok(obj(vec![(
+                    "records",
+                    Value::Array(
+                        records
+                            .iter()
+                            .map(|record| {
+                                obj(vec![
+                                    ("hash", text(&record.hash)),
+                                    ("text", text(&record.text)),
+                                    (
+                                        "tags",
+                                        Value::Array(record.tags.iter().map(|t| text(t)).collect()),
+                                    ),
+                                ])
+                            })
+                            .collect(),
+                    ),
+                )]))
+            }
+        }
+        "state" => {
+            let state = read_workspace(workspace, "STATE.md")?;
+            let next: Vec<Value> = state
+                .lines()
+                .filter(|line| line.starts_with("Next:"))
+                .map(text)
+                .collect();
+            Ok(obj(vec![
+                ("text", text(&state)),
+                ("tokens", num(estimate_tokens(&state))),
+                ("next", Value::Array(next)),
+            ]))
+        }
+        other => Err(Error::Invalid(format!("unknown host command: {other}"))),
+    }
+}
+
+/// Run one host command on a JSON string. Returns (exit code, JSON).
+pub fn run(command: &str, workspace: &Path, input_json: &str) -> (i32, String) {
+    let result = json::parse(input_json).and_then(|input| dispatch(command, workspace, &input));
+    match result {
+        Ok(value) => (0, json::stringify(&value).unwrap_or_else(|_| "{}".into())),
+        Err(error) => {
+            let code = match &error {
+                Error::Denied(_) => "denied",
+                Error::Invalid(_) => "invalid",
+                Error::Blocked(_) => "blocked",
+                _ => "error",
+            };
+            let body = obj(vec![(
+                "error",
+                obj(vec![
+                    ("code", text(code)),
+                    ("message", text(&redact(&format!("{error}")))),
+                ]),
+            )]);
+            (2, json::stringify(&body).unwrap_or_else(|_| "{}".into()))
+        }
+    }
+}
+
+/// stdin/stdout entry for `agentic-loop host <command>`.
+pub fn run_stdio(command: &str, workspace: &Path) -> i32 {
+    let mut input = String::new();
+    let read = std::io::stdin()
+        .take((MAX_INPUT_BYTES + 1) as u64)
+        .read_to_string(&mut input);
+    if read.is_err() || input.len() > MAX_INPUT_BYTES {
+        println!("{}", run(command, workspace, "").1);
+        return 2;
+    }
+    let (code, output) = run(command, workspace, &input);
+    println!("{output}");
+    code
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn workspace() -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("agentic-host-cli-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(dir.join("STATE.md"), "# STATE\nNext: 84 — persistence.\n");
+        dir
+    }
+
+    #[test]
+    fn compress_and_state_return_json() {
+        let dir = workspace();
+        let (code, out) = run(
+            "compress",
+            &dir,
+            r#"{"text":"line one\nline one\nerror E1 at src/a.rs:3","budget_tokens":50}"#,
+        );
+        assert_eq!(code, 0, "{out}");
+        assert!(out.contains("before_tokens"), "{out}");
+        let (code, out) = run("state", &dir, "{}");
+        assert_eq!(code, 0, "{out}");
+        assert!(out.contains("84"), "{out}");
+    }
+
+    #[test]
+    fn errors_are_named_json_and_paths_confined() {
+        let dir = workspace();
+        let (code, out) = run("skeleton", &dir, r#"{"path":"../secret.rs"}"#);
+        assert_eq!(code, 2);
+        assert!(out.contains("\"code\""), "{out}");
+        let (code, out) = run("nope", &dir, "{}");
+        assert_eq!(code, 2);
+        assert!(out.contains("unknown host command"), "{out}");
+        let (code, _) = run("compress", &dir, "not json");
+        assert_eq!(code, 2);
+    }
+
+    #[test]
+    fn prompt_index_rag_memory_roundtrip() {
+        let dir = workspace();
+        let (code, out) = run(
+            "prompt",
+            &dir,
+            r#"{"task":"x","input":"i","output":"o","gate":"cargo test"}"#,
+        );
+        assert_eq!(code, 0, "{out}");
+        assert!(out.contains("You are"), "{out}");
+        let files = r#"{"files":[{"path":"src/a.rs","source":"pub fn alpha() {}\n"}],"symbol":"alpha","query":"alpha"}"#;
+        let (code, out) = run("index", &dir, files);
+        assert_eq!(code, 0, "{out}");
+        assert!(out.contains("src/a.rs"), "{out}");
+        let (code, out) = run("rag", &dir, files);
+        assert_eq!(code, 0, "{out}");
+        assert!(out.contains("hits"), "{out}");
+        let (code, _) = run(
+            "memory-store",
+            &dir,
+            r#"{"text":"host layer keeps state small","tags":["host"]}"#,
+        );
+        assert_eq!(code, 0);
+        let (code, out) = run("memory-recall", &dir, r#"{"query":"host"}"#);
+        assert_eq!(code, 0, "{out}");
+        assert!(out.contains("state small"), "{out}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
