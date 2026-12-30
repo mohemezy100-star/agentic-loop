@@ -1,7 +1,7 @@
 # STATE
 
 ## Done
-77 — run scripts. Inputs: platform, main, STATE.md, DONE 76 -> NEXT 77.
+78 — README. Inputs: scripts, SPEC, STATE.md, DONE 77 -> NEXT 78.
 
 ## Ledger
 - 01 docs/SPEC.md e240aa7.
@@ -80,21 +80,22 @@
 - 74 src/bin/bench.rs 526073d.
 - 75 fmt/clippy/test ec41c61.
 - 76 cross-platform 2327963.
-- 77 run scripts verified.
+- 77 run scripts 1da2788.
+- 78 README.md 169/500 lines, commands tested.
 
 ## Files
-- run.sh, run.ps1 (new, first-run checks)
+- README.md (complete, no placeholders)
 - `STATE.md (updated)
 
 ## Decisions
-- No downloads/admin; secrets never printed.
+- Env var names only, no real keys in docs.
 
 ## Gate
 - `cargo fmt --check` clean, full suite 151+101 pass.
-- Release build + local URL + health ok.
+- New user to dashboard under 10 minutes.
 
 ## Risks
 - ARCH stale; DNS TOCTOU.
 
 ## Next
-78 — Next chained prompt (do not start until prompt 78 is given).
+79 — Next chained prompt (do not start until prompt 79 is given).
