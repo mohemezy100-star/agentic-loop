@@ -50,7 +50,7 @@ fn e2e_mock_project_full_loop_offline() {
     ]);
     let request = ChatRequest::new(vec![Message::new(Role::User, "build it").expect("msg")]);
     let reply = mock.chat(&request).expect("mock plan");
-    let plan = parse_plan(&reply.message.content().to_string()).expect("plan");
+    let plan = parse_plan(reply.message.content()).expect("plan");
     assert_eq!(plan.steps.len(), 1);
 
     // WRITE generated project into a temp workspace.

@@ -11,11 +11,7 @@ use agentic_loop::skeleton::extract;
 use agentic_loop::tool_output::compress_log;
 
 fn ratio(before: u64, after: u64) -> u64 {
-    if before == 0 {
-        0
-    } else {
-        after * 100 / before
-    }
+    (after * 100).checked_div(before).unwrap_or(0)
 }
 
 #[test]

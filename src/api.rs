@@ -395,8 +395,8 @@ impl Api {
         let steps: usize = tasks.iter().map(|task| task.verified_steps).sum();
         let metrics = self.metrics.lock().unwrap_or_else(|e| e.into_inner());
         ok(obj(vec![
-            ("runs", num(tasks.len() as usize)),
-            ("steps_verified", num(steps as usize)),
+            ("runs", num(tasks.len())),
+            ("steps_verified", num(steps)),
             ("provider", text(&metrics.provider)),
             ("model", text(&metrics.model)),
             ("raw_tokens", num(metrics.raw_tokens as usize)),

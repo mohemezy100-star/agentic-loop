@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-74 — bench. Inputs: golden tests, STATE.md, DONE 73 -> NEXT 74.
+75 — quality gates. Inputs: bench, source, STATE.md, DONE 74 -> NEXT 75.
 
 ## Progress ledger
 - 01 docs/SPEC.md e240aa7.
@@ -77,21 +77,22 @@
 - 71 tests/core_units.rs 0d113d9.
 - 72 tests/e2e.rs 9abc64a.
 - 73 tests/compression_golden.rs 0670de4.
-- 74 src/bin/bench.rs 79/300 lines, numeric results.
+- 74 src/bin/bench.rs 526073d.
+- 75 fmt/clippy/test all exit 0, zero warnings.
 
 ## Files changed
-- src/bin/bench.rs (new, 20 reps median)
+- types/api/refactor/budget/compress/skeleton + tests
 - `STATE.md (updated)
 
 ## Decisions
-- Bench: startup/index/compress/API ms + % saved.
+- No broad allow attribute silences a warning.
 
 ## Gate evidence
 - `cargo fmt --check` clean, full suite 151+101 pass.
-- `cargo run --bin bench` prints numeric results.
+- fmt/clippy/test exit 0, zero warnings.
 
 ## Known risks
 - ARCH stale; DNS TOCTOU.
 
 ## Next step
-75 — Next chained prompt (do not start until prompt 75 is given).
+76 — Next chained prompt (do not start until prompt 76 is given).

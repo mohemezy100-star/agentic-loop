@@ -99,7 +99,7 @@ pub fn find_duplicates(files: &[(String, String)]) -> Vec<Proposal> {
         })
         .filter(|proposal| proposal.net_reduction() > 0)
         .collect();
-    proposals.sort_by(|a, b| b.net_reduction().cmp(&a.net_reduction()));
+    proposals.sort_by_key(|proposal| std::cmp::Reverse(proposal.net_reduction()));
     proposals.dedup_by(|a, b| a.block == b.block);
     proposals.truncate(20);
     proposals

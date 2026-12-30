@@ -55,7 +55,7 @@ impl Role {
         match self { Role::System => "system", Role::User => "user",
                      Role::Assistant => "assistant", Role::Tool => "tool" }
     }
-    pub fn from_str(text: &str) -> Result<Role> {
+    pub fn parse(text: &str) -> Result<Role> {
         match text { "system" => Ok(Role::System), "user" => Ok(Role::User),
             "assistant" => Ok(Role::Assistant), "tool" => Ok(Role::Tool),
             _ => Err(invalid("unknown role")) }
@@ -86,7 +86,7 @@ impl Message {
         obj(fields)
     }
     pub fn from_json(value: &Value, known: &[ToolCall]) -> Result<Message> {
-        let role = Role::from_str(req_str(value, "role")?)?;
+        let role = Role::parse(req_str(value, "role")?)?;
         let content = req_str(value, "content")?;
         if role != Role::Tool { return Message::new(role, content); }
         Message::tool(find_call(known, req_str(value, "tool_call_id")?)?, content)
@@ -184,14 +184,14 @@ impl RunStatus {
         match self { RunStatus::Pending => "pending", RunStatus::Running => "running",
             RunStatus::Done => "done", RunStatus::Failed => "failed", RunStatus::Blocked => "blocked" }
     }
-    pub fn from_str(text: &str) -> Result<RunStatus> {
+    pub fn parse(text: &str) -> Result<RunStatus> {
         match text { "pending" => Ok(RunStatus::Pending), "running" => Ok(RunStatus::Running),
             "done" => Ok(RunStatus::Done), "failed" => Ok(RunStatus::Failed),
             "blocked" => Ok(RunStatus::Blocked), _ => Err(invalid("unknown run status")) }
     }
     pub fn to_json(self) -> Value { Value::String(self.as_str().into()) }
     pub fn from_json(value: &Value) -> Result<RunStatus> {
-        RunStatus::from_str(value.as_str().ok_or_else(|| invalid("status not a string"))?)
+        RunStatus::parse(value.as_str().ok_or_else(|| invalid("status not a string"))?)
     }
 }
 #[cfg(test)]
@@ -234,6 +234,6 @@ mod tests {
             assert_eq!(PlanStep::from_json(&step.to_json()).ok(), Some(step.clone()));
         }
         assert_eq!(RunStatus::from_json(&RunStatus::Blocked.to_json()).ok(), Some(RunStatus::Blocked));
-        assert!(Role::from_str("admin").is_err());
+        assert!(Role::parse("admin").is_err());
     }
 }

@@ -91,11 +91,7 @@ pub fn extract(source: &str) -> Skeleton {
     let before = estimate_tokens(source);
     let after = estimate_tokens(&text);
     Skeleton {
-        reduction_percent: if before == 0 {
-            0
-        } else {
-            100 - (after.min(before) * 100 / before)
-        },
+        reduction_percent: 100 - (after.min(before) * 100).checked_div(before).unwrap_or(0),
         text,
         before_tokens: before,
         after_tokens: after,

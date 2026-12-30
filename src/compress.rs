@@ -74,11 +74,7 @@ pub fn compress(text: &str, budget_tokens: u64) -> Compressed {
         .join("\n");
     let after_tokens = estimate_tokens(&text_out);
     Compressed {
-        kept_percent: if before_tokens == 0 {
-            0
-        } else {
-            after_tokens * 100 / before_tokens
-        },
+        kept_percent: (after_tokens * 100).checked_div(before_tokens).unwrap_or(0),
         dropped_lines: lines.len() - kept.len(),
         kept_lines: kept.len(),
         text: text_out,

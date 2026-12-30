@@ -92,8 +92,8 @@ impl Budget {
             (self.elapsed_seconds(), self.limits.seconds),
             (u64::from(self.steps), u64::from(self.limits.steps)),
         ] {
-            if limit > 0 {
-                worst = worst.max(used * 100 / limit);
+            if let Some(percent) = (used * 100).checked_div(limit) {
+                worst = worst.max(percent);
             }
         }
         worst

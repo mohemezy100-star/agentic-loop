@@ -82,7 +82,9 @@ fn fuzz_json_sse_http_tools_seeded() {
 
 #[test]
 fn fuzz_malformed_utf8_and_nested_json_error() {
-    assert!(std::str::from_utf8(&[0xff, 0xfe, b'{']).is_err());
+    let mut invalid = vec![0xffu8, 0xfe];
+    invalid.push(b'{');
+    assert!(std::str::from_utf8(&invalid).is_err());
     let mut parser = Parser::new();
     let _ = parser.feed(&[0xff, 0xfe, b'\n', b'\n']); // no crash
     let nested = "[".repeat(500);
