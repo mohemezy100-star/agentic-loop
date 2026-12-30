@@ -6,11 +6,12 @@
 //!
 //! Modules are registered here in the same step that creates them, in
 //! layer order (lowest first). Planned order: error, config, log, json, http_client, types, budget, context, hash,
-//! compress, tool_output, planner, executor, verifier, critic, state, policy, tools, provider, providers, verify,
+//! compress, tool_output, planner, executor, verifier, critic, agent_loop, state, policy, tools, provider, providers, verify,
 //! agent_loop, report, http, cli.
 
 #![forbid(unsafe_code)]
 
+pub mod agent_loop;
 pub mod budget;
 pub mod compress;
 pub mod config;
