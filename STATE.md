@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-58 — `src/review.rs`. Inputs verified: `src/tools/git.rs`, `src/policy.rs`, `STATE.md`, marker DONE 57 -> NEXT 58.
+59 — `src/refactor.rs`. Inputs verified: `src/review.rs`, `src/index.rs`, `STATE.md`, marker DONE 58 -> NEXT 59.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` `e240aa7`.
@@ -61,22 +61,23 @@
 - 55 `src/rag.rs` `6fc6e5f`.
 - 56 `src/repair.rs` `111a449`.
 - 57 `src/testgen.rs` `659705f`.
-- 58 `src/review.rs` 223/320 lines, ranked findings, 140 tests pass.
+- 58 `src/review.rs` `ccb7571`.
+- 59 `src/refactor.rs` 146/300 lines, dedup proposals, 142 tests pass.
 
 ## Files changed
-- `src/review.rs` (new), `src/lib.rs`
+- `src/refactor.rs` (new), `src/lib.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- Review: blocking first, file+line; unwrap/unsafe/secrets blocking.
+- Refactor: shared function; tests before/after; net lines down.
 - STATE budget 700 units, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 140/140 pass.
-- `cargo test review` passes: unsafe + duplicated diffs flagged.
+- `cargo fmt --check` clean, full suite 142/142 pass.
+- `cargo test refactor` 2/2: 3 validators to 1; reduction proven.
 
 ## Known risks
 - ARCH stale; curl required.
 
 ## Next step
-59 — Next chained prompt (do not start until prompt 59 is given).
+60 — Next chained prompt (do not start until prompt 60 is given).
