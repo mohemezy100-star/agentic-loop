@@ -1,0 +1,265 @@
+//! Typed tool registry: schemas, validation, risk, dispatch.
+//!
+//! Every tool declares its fields before it can run. Unknown tools
+//! and extra fields are rejected, never ignored: a model inventing
+//! an argument is a bug to surface, not to silently drop. Example:
+//! `read_file` requires one `path` and rejects shell metacharacters.
+
+use crate::error::{Error, Result};
+use crate::executor::ToolDispatcher;
+use crate::json::Value;
+use crate::planner::Risk;
+use crate::types::{ToolCall, ToolResult};
+
+// ============================ SETTINGS ============================
+pub const MAX_READ_BYTES: u64 = 256 * 1024;
+// ==================================================================
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Text,
+    Path,
+    Number,
+    Bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Field {
+    pub name: &'static str,
+    pub kind: Kind,
+    pub required: bool,
+}
+
+pub type Handler = fn(&Value) -> Result<String>;
+
+#[derive(Clone, Copy)]
+pub struct ToolSpec {
+    pub name: &'static str,
+    pub risk: Risk,
+    pub fields: &'static [Field],
+    pub handler: Handler,
+}
+
+#[derive(Default)]
+pub struct Registry {
+    tools: Vec<ToolSpec>,
+}
+
+impl Registry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn register(&mut self, spec: ToolSpec) {
+        self.tools.retain(|tool| tool.name != spec.name);
+        self.tools.push(spec);
+    }
+
+    pub fn spec(&self, name: &str) -> Option<&ToolSpec> {
+        self.tools.iter().find(|tool| tool.name == name)
+    }
+
+    pub fn names(&self) -> Vec<&'static str> {
+        self.tools.iter().map(|tool| tool.name).collect()
+    }
+
+    /// JSON schemas to offer a provider.
+    pub fn schemas(&self) -> Vec<Value> {
+        self.tools
+            .iter()
+            .map(|tool| {
+                let properties: Vec<(String, Value)> = tool
+                    .fields
+                    .iter()
+                    .map(|field| {
+                        (
+                            field.name.to_string(),
+                            Value::Object(vec![(
+                                "type".into(),
+                                Value::String(kind_name(field.kind).into()),
+                            )]),
+                        )
+                    })
+                    .collect();
+                Value::Object(vec![
+                    ("name".into(), Value::String(tool.name.into())),
+                    ("properties".into(), Value::Object(properties)),
+                    (
+                        "required".into(),
+                        Value::Array(
+                            tool.fields
+                                .iter()
+                                .filter(|field| field.required)
+                                .map(|field| Value::String(field.name.into()))
+                                .collect(),
+                        ),
+                    ),
+                ])
+            })
+            .collect()
+    }
+}
+
+impl ToolDispatcher for Registry {
+    fn dispatch(&mut self, call: &ToolCall) -> Result<ToolResult> {
+        let spec = match self.spec(call.name()) {
+            Some(spec) => *spec,
+            None => {
+                return Ok(ToolResult::new(
+                    call,
+                    false,
+                    &format!("unknown tool: {}", call.name()),
+                ))
+            }
+        };
+        if let Err(error) = validate(&spec, call.args()) {
+            return Ok(ToolResult::new(call, false, &format!("{error}")));
+        }
+        match (spec.handler)(call.args()) {
+            Ok(output) => Ok(ToolResult::new(call, true, &output)),
+            Err(error) => Ok(ToolResult::new(call, false, &format!("{error}"))),
+        }
+    }
+}
+
+/// Strict validation: no extra fields, required present, types match.
+pub fn validate(spec: &ToolSpec, args: &Value) -> Result<()> {
+    let fields = match args {
+        Value::Object(fields) => fields,
+        _ => return Err(Error::Invalid("tool args must be an object".into())),
+    };
+    for (name, _) in fields {
+        if !spec.fields.iter().any(|field| field.name == name) {
+            return Err(Error::Invalid(format!(
+                "extra field {name} for tool {}",
+                spec.name
+            )));
+        }
+    }
+    for field in spec.fields {
+        match args.get(field.name) {
+            None if field.required => {
+                return Err(Error::Invalid(format!(
+                    "missing field {} for tool {}",
+                    field.name, spec.name
+                )))
+            }
+            None => {}
+            Some(value) => check_kind(field, value)?,
+        }
+    }
+    Ok(())
+}
+
+fn check_kind(field: &Field, value: &Value) -> Result<()> {
+    let ok = match field.kind {
+        Kind::Text | Kind::Path => value.as_str().is_some(),
+        Kind::Number => matches!(value, Value::Number(_)),
+        Kind::Bool => matches!(value, Value::Bool(_)),
+    };
+    if !ok {
+        return Err(Error::Invalid(format!(
+            "field {} has wrong type",
+            field.name
+        )));
+    }
+    if field.kind == Kind::Path {
+        if let Some(path) = value.as_str() {
+            check_path(path)?;
+        }
+    }
+    Ok(())
+}
+
+/// Relative paths only; shell metacharacters are never valid here.
+pub fn check_path(path: &str) -> Result<()> {
+    let bad = path.is_empty()
+        || path.starts_with('/')
+        || path.split('/').any(|part| part == "..")
+        || path.chars().any(|c| ";|&$`<>\\\"' \n\r\t".contains(c));
+    if bad {
+        return Err(Error::Invalid(format!("unsafe path: {path}")));
+    }
+    Ok(())
+}
+
+fn kind_name(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Text | Kind::Path => "string",
+        Kind::Number => "number",
+        Kind::Bool => "boolean",
+    }
+}
+
+fn read_file(args: &Value) -> Result<String> {
+    let path = args
+        .get("path")
+        .and_then(Value::as_str)
+        .ok_or_else(|| Error::Invalid("missing path".into()))?;
+    check_path(path)?;
+    let metadata = std::fs::metadata(path).map_err(Error::from)?;
+    if metadata.len() > MAX_READ_BYTES {
+        return Err(Error::Invalid("file exceeds read cap".into()));
+    }
+    std::fs::read_to_string(path).map_err(Error::from)
+}
+
+/// Registry with the built-in tools.
+pub fn builtin_registry() -> Registry {
+    let mut registry = Registry::new();
+    registry.register(ToolSpec {
+        name: "read_file",
+        risk: Risk::Low,
+        fields: &[Field {
+            name: "path",
+            kind: Kind::Path,
+            required: true,
+        }],
+        handler: read_file,
+    });
+    registry
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::json;
+
+    fn call(name: &str, args: &str) -> Result<ToolCall> {
+        ToolCall::new("c1", name, json::parse(args)?)
+    }
+
+    #[test]
+    fn unknown_tool_and_extra_fields_rejected() {
+        let mut registry = builtin_registry();
+        let unknown = call("delete_everything", "{}");
+        assert!(unknown.is_ok());
+        if let Ok(unknown) = unknown {
+            let result = registry.dispatch(&unknown);
+            assert!(matches!(result, Ok(ref r) if !r.ok()));
+        }
+        let extra = call("read_file", "{\"path\":\"a.txt\",\"force\":true}");
+        assert!(extra.is_ok());
+        if let Ok(extra) = extra {
+            let result = registry.dispatch(&extra);
+            assert!(matches!(result, Ok(ref r) if !r.ok() && r.output().contains("extra")));
+        }
+    }
+
+    #[test]
+    fn read_file_requires_one_safe_path() {
+        assert!(check_path("src/main.rs").is_ok());
+        assert!(check_path("a.txt; rm -rf /").is_err());
+        assert!(check_path("../secret").is_err());
+        assert!(check_path("/etc/passwd").is_err());
+        let mut registry = builtin_registry();
+        let missing = call("read_file", "{}");
+        assert!(missing.is_ok());
+        if let Ok(missing) = missing {
+            let result = registry.dispatch(&missing);
+            assert!(matches!(result, Ok(ref r) if !r.ok()));
+        }
+        assert_eq!(registry.names(), vec!["read_file"]);
+        assert_eq!(registry.schemas().len(), 1);
+    }
+}

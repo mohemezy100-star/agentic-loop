@@ -31,5 +31,6 @@ pub mod retry;
 pub mod router;
 pub mod sse;
 pub mod tool_output;
+pub mod tools;
 pub mod types;
 pub mod verifier;
