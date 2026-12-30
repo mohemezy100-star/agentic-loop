@@ -27,6 +27,7 @@ pub mod log;
 pub mod planner;
 pub mod provider;
 pub mod providers;
+pub mod router;
 pub mod tool_output;
 pub mod types;
 pub mod verifier;

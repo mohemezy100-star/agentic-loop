@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-26 — `src/cli_runner.rs`. Inputs verified: `src/cli_agents.rs`, `src/tool_output.rs`, `STATE.md`, marker DONE 25 -> NEXT 26.
+27 — `src/router.rs`. Inputs verified: provider files, `src/budget.rs`, `STATE.md`, marker DONE 26 -> NEXT 27.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -29,20 +29,21 @@
 - 23 `src/providers/anthropic.rs` pushed `9c1cb8a`.
 - 24 `src/providers/ollama.rs` pushed `5518390`.
 - 25 `src/cli_agents.rs` pushed `b3cb3af`.
-- 26 `src/cli_runner.rs` 204/300 lines, approved agents argv+stdin no shell, 120s/1MB caps, 73 tests pass.
+- 26 `src/cli_runner.rs` pushed `c0c33c4`.
+- 27 `src/router.rs` 189/240 lines, deterministic routing with logged reasons, 77 tests pass.
 
 ## Files changed
-- `src/cli_runner.rs` (new), `src/lib.rs` (registers `cli_runner`)
+- `src/router.rs` (new), `src/lib.rs` (registers `router`)
 - `STATE.md` (updated)
 
 ## Decisions
-- CLI runner: approved+available only, argv array + stdin prompt, no shell, 120s timeout, 1MB cap, compressed output.
+- Router: compression cheapest, security strongest (>=80), failures>=3/context filter fallback, budget>=90% cheapest, reason logged.
+- CLI runner: approved only, argv+stdin, no shell.
 - CLI discovery: stat only, never executed.
 - Ollama: loopback only by default.
 - Anthropic: tool_use -> ToolCall, 30s timeout.
 - OpenAI-compat: base URL+model switch; strict JSON.
 - Provider: same `ChatResponse`, normalized errors.
-- Loop: budget+cancel every iteration; verified-only completion.
 - Tool output cap 120 lines; compress verbatim/fact-scored; context priority rules>state>code>recent>old.
 - Budget chars/4, 90% summary-only, 100% hard stop; types private fields.
 - HTTP via curl no shell https-only; JSON strict; one redacting `Error` enum.
@@ -50,12 +51,12 @@
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 73/73 pass.
-- `cargo test cli_runner` 3/3: metacharacters inert (marker absent), unapproved denied, timeout kills.
+- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 77/77 pass.
+- `cargo test router` 4/4: cheap/strong/fallback routes, tight budget cheapest, deterministic.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-27 — Next chained prompt (do not start until prompt 27 is given).
+28 — Next chained prompt (do not start until prompt 28 is given).
