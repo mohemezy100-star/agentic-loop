@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-20 — `src/agent_loop.rs`. Inputs verified: planner/executor/verifier/critic/compress, `STATE.md`, marker DONE 19 -> NEXT 20.
+21 — `src/provider.rs`. Inputs verified: `src/types.rs`, `src/error.rs`, `STATE.md`, marker DONE 20 -> NEXT 21.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -23,14 +23,16 @@
 - 17 `src/executor.rs` pushed `8335bb8`.
 - 18 `src/verifier.rs` pushed `c6386d1`.
 - 19 `src/critic.rs` pushed `ef2217f`.
-- 20 `src/agent_loop.rs` 259/360 lines, plan-act-observe-verify-reflect-compress, max 30 iterations, 57 tests pass.
+- 20 `src/agent_loop.rs` pushed `9b39e51`.
+- 21 `src/provider.rs` 180/240 lines, one trait chat/stream/tools/usage/health, normalized errors, 60 tests pass.
 
 ## Files changed
-- `src/agent_loop.rs` (new), `src/lib.rs` (registers `agent_loop`)
+- `src/provider.rs` (new), `src/lib.rs` (registers `provider`)
 - `STATE.md` (updated)
 
 ## Decisions
-- Loop: budget+cancel checked every iteration; stops only verified/budget/denied/cancel/critic/cap; `exit=<code>` evidence.
+- Provider: same `ChatResponse` for all adapters; errors normalized/redacted, 401/403 -> Auth, 408/504 -> Timeout.
+- Loop: budget+cancel every iteration; verified-only completion.
 - Critic: 3 identical hashes -> approval; unsafe -> stop.
 - Verifier: no pass without evidence, exit 0 required.
 - Executor: one validated dispatch, high-risk needs approval.
@@ -46,12 +48,12 @@
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 57/57 pass.
-- `cargo test agent_loop` 4/4: verified completion, denied high-risk, cancel/budget stop first, claims never complete.
+- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 60/60 pass.
+- `cargo test provider` 4/4: DeepSeek/local same type, default streaming, normalized redacted errors.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet; add in a docs step. Requires system curl at runtime; self-signed certs fail closed by design.
 
 ## Next step
-21 — Next chained prompt (do not start until prompt 21 is given).
+22 — Next chained prompt (do not start until prompt 22 is given).
