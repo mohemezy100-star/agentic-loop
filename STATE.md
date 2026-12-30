@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-29 — `src/retry.rs`. Inputs verified: `src/error.rs`, provider files, `STATE.md`, marker DONE 28 -> NEXT 29.
+30 — `src/providers/mock.rs`. Inputs verified: `src/provider.rs`, `src/agent_loop.rs`, `STATE.md`, marker DONE 29 -> NEXT 30.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -32,17 +32,18 @@
 - 26 `src/cli_runner.rs` pushed `c0c33c4`.
 - 27 `src/router.rs` pushed `546c8e2`.
 - 28 `src/sse.rs` pushed `e0aaaac`.
-- 29 `src/retry.rs` 195/200 lines, bounded backoff/jitter/breaker, 85 tests pass.
+- 29 `src/retry.rs` pushed `75eddf4`.
+- 30 `src/providers/mock.rs` 148/220 lines, scripted offline mock, 87 tests pass.
 
 ## Files changed
-- `src/retry.rs` (new), `src/lib.rs` (registers `retry`)
+- `src/providers/mock.rs` (new), `src/providers/mod.rs` (registers `mock`)
 - `STATE.md` (updated)
 
 ## Decisions
-- Retry: 429/5xx/timeout/io retry max 3, auth never; backoff capped+jitter; breaker 5/30s.
+- Mock: scripted plan/tool/error/final queue, offline deterministic, exhausted=Blocked.
+- Retry: 429/5xx retry max 3, auth never; breaker 5/30s.
 - SSE: raw-byte buffer, decode complete events only, 256KB cap.
 - Router: compression cheapest, security strongest, fallback on failures/context.
-- CLI runner: approved only, argv+stdin, no shell.
 - Providers: same `ChatResponse`, normalized errors; strict JSON.
 - Tool output cap 120 lines; compress verbatim/fact-scored; context priority rules>state>code>recent>old.
 - Budget chars/4, 90% summary-only, 100% hard stop; types private fields.
@@ -51,12 +52,12 @@
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 85/85 pass.
-- `cargo test retry` 4/4: 429 retries 3x, 401 once, backoff bounded, breaker opens.
+- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 87/87 pass.
+- `cargo test mock` 2/2 offline: script order, repair-then-success, exhaustion.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-30 — Next chained prompt (do not start until prompt 30 is given).
+31 — Next chained prompt (do not start until prompt 31 is given).
