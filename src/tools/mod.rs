@@ -12,6 +12,7 @@ use crate::planner::Risk;
 use crate::types::{ToolCall, ToolResult};
 
 pub mod read;
+pub mod run;
 pub mod search;
 pub mod write;
 
@@ -21,6 +22,7 @@ pub enum Kind {
     Path,
     Number,
     Bool,
+    TextArray,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -156,6 +158,9 @@ fn check_kind(field: &Field, value: &Value) -> Result<()> {
         Kind::Text | Kind::Path => value.as_str().is_some(),
         Kind::Number => matches!(value, Value::Number(_)),
         Kind::Bool => matches!(value, Value::Bool(_)),
+        Kind::TextArray => {
+            matches!(value, Value::Array(items) if items.iter().all(|i| i.as_str().is_some()))
+        }
     };
     if !ok {
         return Err(Error::Invalid(format!(
@@ -188,6 +193,7 @@ fn kind_name(kind: Kind) -> &'static str {
         Kind::Text | Kind::Path => "string",
         Kind::Number => "number",
         Kind::Bool => "boolean",
+        Kind::TextArray => "array",
     }
 }
 
@@ -198,6 +204,7 @@ pub fn builtin_registry() -> Registry {
     registry.register(write::write_spec());
     registry.register(write::patch_spec());
     registry.register(search::spec());
+    registry.register(run::spec());
     registry
 }
 
@@ -242,8 +249,14 @@ mod tests {
         }
         assert_eq!(
             registry.names(),
-            vec!["read_file", "write_file", "patch_file", "search"]
+            vec![
+                "read_file",
+                "write_file",
+                "patch_file",
+                "search",
+                "run_command"
+            ]
         );
-        assert_eq!(registry.schemas().len(), 4);
+        assert_eq!(registry.schemas().len(), 5);
     }
 }

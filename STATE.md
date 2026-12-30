@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-34 — `src/tools/search.rs`. Inputs verified: `src/tools/read.rs`, `STATE.md`, marker DONE 33 -> NEXT 34.
+35 — `src/tools/run.rs`. Inputs verified: `src/tools/mod.rs`, `src/cli_runner.rs`, `STATE.md`, marker DONE 34 -> NEXT 35.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -37,15 +37,16 @@
 - 31 `src/tools/mod.rs` pushed `0701c7c`.
 - 32 `src/tools/read.rs` pushed `bbb5b8c`.
 - 33 `src/tools/write.rs` pushed `fd275d0`.
-- 34 `src/tools/search.rs` 212/260 lines, bounded filename+text search, 97 tests pass.
+- 34 `src/tools/search.rs` pushed `6bd3bec`.
+- 35 `src/tools/run.rs` 168/300 lines, allowlisted command runner, 100 tests pass.
 
 ## Files changed
-- `src/tools/search.rs` (new), `src/tools/mod.rs` (registers `search`)
+- `src/tools/run.rs` (new), `src/tools/mod.rs` (registers `run`, TextArray kind)
 - `STATE.md` (updated)
 
 ## Decisions
-- Search: max 100 matches, 120-char snippets, skips .git/target/binaries/>1MB, no symlink follow.
-- Write: atomic, backup, exact-1 patch, diff.
+- Run: cargo/git subcommand allowlist + configured test programs, chaining rejected, no shell, 120s.
+- Search: max 100, skips .git/binaries.
 - Retry/SSE/router: auth never retried; 256KB events; cheapest vs strongest.
 - Compression/context/budget: verbatim facts, priority packing, 90% summary-only.
 - HTTP via curl no shell https-only; JSON strict; one redacting `Error` enum.
@@ -53,12 +54,12 @@
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 97/97 pass.
-- `cargo test search` 2/2: path/line/snippet, .git+binary skipped, cap 100.
+- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 100/100 pass.
+- `cargo test run` 3/3 new: cargo test allowed, chained curl rejected, git/configured rules.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-35 — Next chained prompt (do not start until prompt 35 is given).
+36 — Next chained prompt (do not start until prompt 36 is given).
