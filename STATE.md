@@ -9,11 +9,11 @@ sync, 90 clean clone release, 91 adversarial retest, 92 final audit.
 Next: 84 — persistence.
 
 ## Host Track
-Done: H01 host-agents layer abf87f8; H02 canonical AGENTS + adapters 5751844; H03 host CLI 1bf6c92; H04 MCP stdio 3962423; H05 host configs 9bc29fb; H06 host install e325541.
-Files: src/host_install.rs (271 lines), src/main.rs, src/lib.rs, STATE.md.
-Decisions: `install <target> [--agents a,b] [--dry-run]`; existing STATE.md preserved, replaced adapters backed up, idempotent, target-confined.
-Gate: fmt/clippy/test exit 0, 275 passed; live double install no diff, STATE preserved, backup created.
-Next: H07.
+Done: H01 host-agents layer abf87f8; H02 canonical AGENTS + adapters 5751844; H03 host CLI 1bf6c92; H04 MCP stdio 3962423; H05 host configs 9bc29fb; H06 host install e325541; H07 host doctor f8d83d7.
+Files: src/host_doctor.rs (250 lines), src/main.rs, src/lib.rs, STATE.md.
+Decisions: `doctor [target]` JSON checks (agents/state/mcp/adapters/helper) with exact fixes; read-only, exit 0/2.
+Gate: fmt/clippy/test exit 0, 278 passed; live doctor pass on installed demo, named failures on empty dir, no files modified.
+Next: H08.
 
 ## Risks
 Vendor smoke unrun; DNS rebinding until 85; ARCH sync until 89;
