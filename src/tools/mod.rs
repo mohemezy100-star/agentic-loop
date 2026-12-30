@@ -11,6 +11,7 @@ use crate::json::Value;
 use crate::planner::Risk;
 use crate::types::{ToolCall, ToolResult};
 
+pub mod git;
 pub mod read;
 pub mod run;
 pub mod search;
@@ -205,6 +206,7 @@ pub fn builtin_registry() -> Registry {
     registry.register(write::patch_spec());
     registry.register(search::spec());
     registry.register(run::spec());
+    registry.register(git::spec());
     registry
 }
 
@@ -254,9 +256,10 @@ mod tests {
                 "write_file",
                 "patch_file",
                 "search",
-                "run_command"
+                "run_command",
+                "git"
             ]
         );
-        assert_eq!(registry.schemas().len(), 5);
+        assert_eq!(registry.schemas().len(), 6);
     }
 }

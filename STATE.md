@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-35 — `src/tools/run.rs`. Inputs verified: `src/tools/mod.rs`, `src/cli_runner.rs`, `STATE.md`, marker DONE 34 -> NEXT 35.
+36 — `src/tools/git.rs`. Inputs verified: `src/tools/run.rs`, `STATE.md`, marker DONE 35 -> NEXT 36.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -38,27 +38,28 @@
 - 32 `src/tools/read.rs` pushed `bbb5b8c`.
 - 33 `src/tools/write.rs` pushed `fd275d0`.
 - 34 `src/tools/search.rs` pushed `6bd3bec`.
-- 35 `src/tools/run.rs` 168/300 lines, allowlisted command runner, 100 tests pass.
+- 35 `src/tools/run.rs` pushed `b5a7d42`.
+- 36 `src/tools/git.rs` 175/260 lines, status/diff/branch/approved commit, 102 tests pass.
 
 ## Files changed
-- `src/tools/run.rs` (new), `src/tools/mod.rs` (registers `run`, TextArray kind)
+- `src/tools/git.rs` (new), `src/tools/mod.rs` (registers `git`)
 - `STATE.md` (updated)
 
 ## Decisions
-- Run: cargo/git subcommand allowlist + configured test programs, chaining rejected, no shell, 120s.
-- Search: max 100, skips .git/binaries.
+- Git: status/diff(<=200 lines)/branch, commit needs approval, no push/force/credentials.
+- Run: allowlist, chaining rejected, 120s.
 - Retry/compression/budget: auth never retried; verbatim facts; 90% summary-only.
 - HTTP via curl no shell https-only; JSON strict; one redacting `Error` enum.
 - SETTINGS block in `config.rs`; secrets env-only, named missing/empty errors, redacted `Secret`.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 100/100 pass.
-- `cargo test run` 3/3 new: cargo test allowed, chained curl rejected, git/configured rules.
+- `cargo fmt --check` clean, full suite 102/102 pass.
+- `cargo check` green; commit without approval denied; diff compression tested.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-36 — Next chained prompt (do not start until prompt 36 is given).
+37 — Next chained prompt (do not start until prompt 37 is given).
