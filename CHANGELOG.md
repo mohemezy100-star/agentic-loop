@@ -2,14 +2,14 @@
 
 ## 0.3.1 — trust fixes 94.1-94.5: schema contract, redaction, recorded gate, protocol, CI.
 
-## 0.3.0 — Host-Only Edition (current)
+## 0.3.0 — Host-Only Edition (historical)
 
 Works only inside MCP host agents; not a standalone agent,
 dashboard, or provider client. 14 MCP tools with complete
 schemas, state roundtrip via canonical JSON plus rendered
 STATE.md, plan/gate/handoff enforcement. Linux x86_64 artifact
 scope, synthetic estimated-token bench, pattern redaction.
-Publish BLOCKED: missing LICENSE.
+License MIT (see LICENSE). Publish BLOCKED only by owner authorization.
 
 ## Historical: 0.2.0 — Host-Agent Edition
 

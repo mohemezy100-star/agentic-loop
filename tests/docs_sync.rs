@@ -65,3 +65,34 @@ fn hosts_matrix_honest() {
     assert!(h.contains("Codex | NOT VERIFIED"));
     assert!(h.contains("cannot force a host"));
 }
+
+#[test]
+fn docs_consistent_with_cargo() {
+    let cargo = include_str!("../Cargo.toml");
+    let version = cargo
+        .lines()
+        .find_map(|l| l.strip_prefix("version = \""))
+        .and_then(|l| l.strip_suffix('"'))
+        .expect("version");
+    assert!(cargo.contains("license = \"MIT\""));
+    for doc in [
+        include_str!("../README.md"),
+        include_str!("../docs/SPEC.md"),
+        include_str!("../docs/HOSTS.md"),
+        include_str!("../STATE.md"),
+    ] {
+        assert!(doc.contains(version), "version {version}");
+        assert!(!doc.contains("missing LICENSE"));
+        assert!(!doc.contains("0.3.0 Host-Only"));
+    }
+    let hosts = include_str!("../docs/HOSTS.md");
+    assert!(hosts.contains("Generic MCP stdio host | VERIFIED"));
+    assert!(hosts.contains("Codex | NOT VERIFIED"));
+    assert!(hosts.contains("Claude Code | NOT VERIFIED"));
+    let threat = include_str!("../docs/THREAT_MODEL.md");
+    for module in ["mcp", "host_cli", "safe_write", "persist", "sha256"] {
+        assert!(threat.contains(module), "{module}");
+    }
+    assert!(threat.contains("asserted_by_host"));
+    assert!(threat.contains("THREAT_MODEL_LEGACY"));
+}

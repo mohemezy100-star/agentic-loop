@@ -18,4 +18,4 @@ verdict with evidence; handoff DONE only on pass with persisted
 next match. Rust 2021, std-only, zero crates, unsafe forbidden.
 Bench is library/test code, synthetic seeded repetitive fixtures,
 estimated tokens only. Artifact scope Linux x86_64. Pattern
-redaction limits apply. Publish BLOCKED: missing LICENSE.
+redaction limits apply. License MIT (see LICENSE). Publish BLOCKED only by owner authorization.
