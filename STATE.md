@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-71 — core unit tests. Inputs: supply chain, core, `STATE.md, DONE 70 -> NEXT 71.
+72 — e2e mock test. Inputs: units, mock, STATE.md, DONE 71 -> NEXT 72.
 
 ## Progress ledger
 - 01 docs/SPEC.md e240aa7.
@@ -74,21 +74,22 @@
 - 68 tests/fuzz.rs 46f49e9.
 - 69 concurrency audit 6f9cff2.
 - 70 docs/SUPPLY_CHAIN.md 3032dc7.
-- 71 tests/core_units.rs 84 cases, 247 tests pass.
+- 71 tests/core_units.rs 0d113d9.
+- 72 tests/e2e.rs 119/340 lines, 248 tests pass.
 
 ## Files changed
-- tests/core_units.rs (new, 84 focused cases)
+- tests/e2e.rs (new, offline mock full loop)
 - `STATE.md (updated)
 
 ## Decisions
-- Units: config/JSON/compress/policy/router/budget covered.
+- E2E: mock plan/write/test/repair/verify/summary offline.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 151+96 pass.
-- `cargo test`: 84 unit cases, suite under 10s.
+- `cargo fmt --check` clean, full suite 151+97 pass.
+- `cargo test e2e` passes through full loop, no network.
 
 ## Known risks
 - ARCH stale; DNS TOCTOU.
 
 ## Next step
-72 — Next chained prompt (do not start until prompt 72 is given).
+73 — Next chained prompt (do not start until prompt 73 is given).
