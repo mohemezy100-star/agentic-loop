@@ -1,9 +1,10 @@
 # Final audit — 0.3.0 Host-Only Edition
 
-Verdicts: code READY, candidate READY, publish BLOCKED
-(missing LICENSE). Candidate 5e95cc073a51b72c7e64e2262ae5c6073cb500e4,
+Verdicts: code READY, candidate READY, publish BLOCKED (owner authorization). Candidate 5e95cc073a51b72c7e64e2262ae5c6073cb500e4,
 63 tests, package 62 files, artifact 385702 bytes SHA-256
 2bbf49567d08e761449d748335518c0fe2c1e5419f499ba1265b189b5219cc73
 bit-for-bit reproducible, Linux x86_64 only. Review findings
 fixed: state roundtrip, 14 schemas, plan/gate/handoff, docs sync.
 Residuals: estimated tokens, synthetic bench, pattern redaction.
+
+License: MIT (see LICENSE). Publish BLOCKED only by owner tag/publish authorization.
