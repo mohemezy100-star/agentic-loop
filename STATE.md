@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-38 — `src/memory.rs`. Inputs verified: `src/json.rs`, `src/compress.rs`, `STATE.md`, marker DONE 37 -> NEXT 38.
+39 — `src/tasks.rs`. Inputs verified: `src/agent_loop.rs`, `src/memory.rs`, `STATE.md`, marker DONE 38 -> NEXT 39.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -41,26 +41,27 @@
 - 35 `src/tools/run.rs` pushed `b5a7d42`.
 - 36 `src/tools/git.rs` pushed `4a66b01`.
 - 37 `src/tools/web.rs` pushed `fa53241`.
-- 38 `src/memory.rs` 233/300 lines, JSONL memory with ranked recall, 106 tests pass.
+- 38 `src/memory.rs` pushed `c6fc7a8`.
+- 39 `src/tasks.rs` 294/300 lines, persistent tasks/checkpoints/resume, 108 tests pass.
 
 ## Files changed
-- `src/memory.rs` (new), `src/lib.rs` (registers `memory`)
+- `src/tasks.rs` (new), `src/lib.rs` (registers `tasks`)
 - `STATE.md` (updated)
 
 ## Decisions
-- Memory: append-only JSONL, hashed dedup, tags/ts, recall <=8 in 1200 tokens, secrets refused.
-- Web: https-only, private/metadata rejected.
+- Tasks: persistent states, atomic checkpoint per verified step, cancel persists, crash resume.
+- Memory: JSONL dedup, secrets refused.
 - HTTP via curl no shell https-only; JSON strict; one redacting `Error` enum.
 - SETTINGS block in `config.rs`; secrets env-only, named missing/empty errors, redacted `Secret`.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 106/106 pass.
-- `cargo test memory` 2/2: duplicates collapse, secrets never stored, recall ranked/capped.
+- `cargo fmt --check` clean, full suite 108/108 pass.
+- `cargo test tasks` 2/2: crash at step 7 resumes at 7; cancellation persistent.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-39 — Next chained prompt (do not start until prompt 39 is given).
+40 — Next chained prompt (do not start until prompt 40 is given).
