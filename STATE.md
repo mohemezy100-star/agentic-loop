@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-55 — `src/rag.rs`. Inputs verified: `src/index.rs`, `src/context.rs`, `STATE.md`, marker DONE 54 -> NEXT 55.
+56 — `src/repair.rs`. Inputs verified: `src/tool_output.rs`, `src/agent_loop.rs`, `STATE.md`, marker DONE 55 -> NEXT 56.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` `e240aa7`.
@@ -58,22 +58,23 @@
 - 52 `src/examples.rs` `4dd4a5c`.
 - 53 `src/skeleton.rs` `f2af2e5`.
 - 54 `src/index.rs` `083dffb`.
-- 55 `src/rag.rs` 191/360 lines, BM25 max 8 chunks/2000 tokens, 134 tests pass.
+- 55 `src/rag.rs` `6fc6e5f`.
+- 56 `src/repair.rs` 133/280 lines, max 5 attempts, 136 tests pass.
 
 ## Files changed
-- `src/rag.rs` (new), `src/lib.rs`
+- `src/repair.rs` (new), `src/lib.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- RAG: overlapping chunks, BM25 ranking, token-capped results.
+- Repair: one error, one minimal patch; weakening tests rejected.
 - STATE budget 700 units, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 134/134 pass.
-- `cargo test rag` 2/2: session expiry ranks auth first; limits held.
+- `cargo fmt --check` clean, full suite 136/136 pass.
+- `cargo test repair` passes: borrow error focused; tests protected.
 
 ## Known risks
 - ARCH stale; curl required.
 
 ## Next step
-56 — Next chained prompt (do not start until prompt 56 is given).
+57 — Next chained prompt (do not start until prompt 57 is given).
