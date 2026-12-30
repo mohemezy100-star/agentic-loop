@@ -84,7 +84,7 @@
 - 78 README.md verified.
 
 ## Files
-- README.md (complete, no placeholders)
+- README.md
 - `STATE.md (updated)
 
 ## Decisions
