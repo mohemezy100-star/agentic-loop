@@ -128,3 +128,114 @@ fn plan_gate_handoff_enforcement() {
     assert!(out.contains("DONE -> NEXT 97"), "{out}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn schema_contract_all_14_tools() {
+    use agentic_loop::json::{parse, Value};
+    let dir = std::env::temp_dir().join(format!("agentic-contract941-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("dir");
+    std::fs::write(dir.join("STATE.md"), "# STATE\nNext: 94.2\n").expect("state");
+    let mut session = Session::default();
+    let _ = handle_line_session(
+        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#,
+        &dir,
+        &mut session,
+    );
+    let list = handle_line_session(
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+        &dir,
+        &mut session,
+    )
+    .unwrap_or_default();
+    let parsed = parse(&list).expect("list json");
+    let tools = match parsed.get("result").and_then(|r| r.get("tools")) {
+        Some(Value::Array(tools)) => tools.clone(),
+        _ => panic!("no tools"),
+    };
+    assert_eq!(tools.len(), 14);
+    // Advertised field sets must equal accepted field sets (host_cli allowed_fields).
+    let expected: [(&str, &[&str]); 14] = [
+        ("agentic_compress", &["budget_tokens", "text"]),
+        ("agentic_context", &["budget_tokens", "items"]),
+        ("agentic_skeleton", &["path", "source"]),
+        ("agentic_index", &["files", "paths", "symbol"]),
+        ("agentic_rag", &["files", "paths", "query"]),
+        (
+            "agentic_prompt",
+            &["context", "gate", "input", "output", "task"],
+        ),
+        ("agentic_memory_store", &["tags", "text"]),
+        ("agentic_memory_recall", &["query"]),
+        ("agentic_tool_output", &["text"]),
+        ("agentic_state_write", &["text"]),
+        ("agentic_plan", &["goal", "steps"]),
+        ("agentic_gate", &["evidence", "goal", "verdict"]),
+        ("agentic_handoff", &["goal", "next", "verdict"]),
+        ("agentic_state_read", &[]),
+    ];
+    for (name, fields) in expected {
+        let tool = tools
+            .iter()
+            .find(|t| t.get("name").and_then(Value::as_str) == Some(name))
+            .expect(name);
+        let schema = tool.get("inputSchema").expect("schema");
+        assert_eq!(
+            schema.get("additionalProperties"),
+            Some(&Value::Bool(false))
+        );
+        let mut advertised: Vec<&str> = match schema.get("properties") {
+            Some(Value::Object(props)) => props.iter().map(|(k, _)| k.as_str()).collect(),
+            _ => panic!("props {name}"),
+        };
+        advertised.sort_unstable();
+        assert_eq!(advertised, fields, "{name}");
+    }
+    // One minimal valid call per tool; none may fail with unknown field.
+    let calls: [(&str, &str); 14] = [
+        ("agentic_compress", r#"{"text":"a a b"}"#),
+        (
+            "agentic_context",
+            r#"{"items":[{"kind":"recent","title":"t","body":"hi"}]}"#,
+        ),
+        ("agentic_skeleton", r#"{"source":"fn main() {}"}"#),
+        (
+            "agentic_index",
+            r#"{"files":[{"path":"a.rs","source":"fn a(){}"}]}"#,
+        ),
+        (
+            "agentic_rag",
+            r#"{"query":"x","files":[{"path":"a.md","source":"x y"}]}"#,
+        ),
+        (
+            "agentic_prompt",
+            r#"{"task":"t","input":"i","output":"o","gate":"g"}"#,
+        ),
+        ("agentic_memory_store", r#"{"text":"contract memory"}"#),
+        ("agentic_memory_recall", r#"{"query":"contract"}"#),
+        ("agentic_tool_output", r#"{"text":"ok"}"#),
+        ("agentic_state_write", r#"{"text":"S\nNext: 94.2"}"#),
+        (
+            "agentic_plan",
+            r#"{"goal":"g","steps":[{"action":"a","gate":"t"}]}"#,
+        ),
+        (
+            "agentic_gate",
+            r#"{"goal":"g","verdict":"pass","evidence":"e"}"#,
+        ),
+        (
+            "agentic_handoff",
+            r#"{"goal":"g","verdict":"pass","next":"94.2"}"#,
+        ),
+        ("agentic_state_read", "{}"),
+    ];
+    for (name, args) in calls {
+        let line = format!(
+            r#"{{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{{"name":"{name}","arguments":{args}}}}}"#
+        );
+        let response = handle_line_session(&line, &dir, &mut session).unwrap_or_default();
+        assert!(!response.contains("unknown field"), "{name}: {response}");
+        assert!(response.contains("\"isError\":false"), "{name}: {response}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

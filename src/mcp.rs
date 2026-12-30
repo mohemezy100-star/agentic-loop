@@ -139,9 +139,26 @@ fn tool_schema(command: &str) -> Value {
         "state" => schema(vec![], &[]),
         "tool-output" => schema(vec![("text", "string")], &["text"]),
         "state-write" => schema(vec![("text", "string")], &["text"]),
-        "plan" | "gate" | "handoff" => {
-            schema(vec![("goal", "string"), ("steps", "array")], &["goal"])
-        }
+        "plan" => schema(
+            vec![("goal", "string"), ("steps", "array")],
+            &["goal", "steps"],
+        ),
+        "gate" => schema(
+            vec![
+                ("goal", "string"),
+                ("verdict", "string"),
+                ("evidence", "string"),
+            ],
+            &["goal", "verdict", "evidence"],
+        ),
+        "handoff" => schema(
+            vec![
+                ("goal", "string"),
+                ("verdict", "string"),
+                ("next", "string"),
+            ],
+            &["goal", "verdict", "next"],
+        ),
         _ => schema(vec![], &[]),
     }
 }
