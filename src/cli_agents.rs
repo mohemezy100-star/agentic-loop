@@ -71,9 +71,10 @@ fn probe(name: &str, binary: &str, path_var: &OsString) -> AgentInfo {
     // a path; Windows also tries PATHEXT-style extensions.
     let found = if binary.contains('/') || binary.contains('\\') {
         let path = PathBuf::from(binary);
-        is_executable(&path).then_some(path)
+        (path.is_absolute() && is_executable(&path)).then_some(path)
     } else {
         env::split_paths(path_var)
+            .filter(|dir| dir.is_absolute())
             .flat_map(|dir| candidates(&dir, binary))
             .find(|candidate| is_executable(candidate))
     };

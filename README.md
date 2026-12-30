@@ -84,10 +84,14 @@ own with a comma-separated list:
 export AGENTIC_CLI_AGENTS="my-agent,other-agent"
 ```
 
-Agents run only when approved and available, with argument arrays
-and the prompt on stdin. No shell is involved, so shell
-metacharacters in a prompt stay inert data. Timeout 120 seconds,
-output capped at 1 MB and compressed.
+Generic configured adapters run through `cli_runner::run_adapter`
+with no arguments and the prompt on stdin, a cleared minimal
+environment, workspace cwd, timeout, and 1 MB capped, redacted,
+untrusted-fenced output. No shell is involved. Codex, Claude Code,
+and Qoder are discovery-only: their invocation interfaces are not
+documented in this repo, so task invocation returns an explicit
+unverified error rather than an invented command. Fake-executable
+tests prove process mechanics, not vendor compatibility.
 
 Optional dashboard login:
 

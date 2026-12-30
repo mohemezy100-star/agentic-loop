@@ -78,17 +78,150 @@ pub fn run_agent_in(
             )))
         }
     };
-    let mut command = Command::new(&path);
+    let mut output = spawn_core(&path, args, prompt, timeout, cwd, None, &agent.name)?;
+    output.output = compress_log(&output.output).text;
+    Ok(output)
+}
+
+/// Production CLI adapter entry. Generic configured adapters use the
+/// documented interface: no arguments, prompt on stdin. Codex, Claude
+/// Code, and Qoder invocation interfaces are not documented in this
+/// repo, so they return an explicit unverified error instead of an
+/// invented invocation. Fake-executable success proves process
+/// mechanics only, not vendor compatibility.
+#[allow(clippy::too_many_arguments)]
+pub fn run_adapter(
+    name: &str,
+    path_var: &std::ffi::OsString,
+    workspace: &std::path::Path,
+    cwd: &std::path::Path,
+    prompt: &str,
+    timeout: Duration,
+    parent_env: &[(String, String)],
+) -> Result<RunOutput> {
+    if crate::cli_agents::KNOWN_AGENTS
+        .iter()
+        .any(|(display, binary)| name == *display || name == *binary)
+    {
+        return Err(Error::Blocked(format!(
+            "adapter {name} invocation unverified: interface not documented in repo"
+        )));
+    }
+    let agents = crate::cli_agents::discover_in(path_var, &[name]);
+    let agent = agents
+        .iter()
+        .find(|agent| agent.name == name)
+        .ok_or_else(|| Error::Blocked(format!("adapter {name} not found")))?;
+    let path = match (&agent.available, &agent.path) {
+        (true, Some(path)) => path.clone(),
+        _ => return Err(Error::Blocked(format!("adapter {name} not found"))),
+    };
+    let workspace = workspace
+        .canonicalize()
+        .map_err(|_| Error::Invalid("workspace does not exist".into()))?;
+    let cwd = cwd
+        .canonicalize()
+        .map_err(|_| Error::Invalid("cwd does not exist".into()))?;
+    if !cwd.starts_with(&workspace) {
+        return Err(Error::Denied("cwd outside workspace".into()));
+    }
+    let executable = path
+        .canonicalize()
+        .map_err(|_| Error::Blocked(format!("adapter {name} not found")))?;
+    if executable.starts_with(&workspace) {
+        return Err(Error::Denied(
+            "adapter executable inside workspace rejected".into(),
+        ));
+    }
+    // Cleared environment: minimal platform variables only. Provider
+    // keys and unrelated parent secrets never reach the child.
+    const KEEP: [&str; 10] = [
+        "PATH",
+        "HOME",
+        "USER",
+        "LANG",
+        "TERM",
+        "TMPDIR",
+        "TEMP",
+        "TMP",
+        "SystemRoot",
+        "PATHEXT",
+    ];
+    let env: Vec<(String, String)> = parent_env
+        .iter()
+        .filter(|(key, _)| KEEP.contains(&key.as_str()))
+        .cloned()
+        .collect();
+    let output = spawn_core(
+        &executable,
+        &[],
+        prompt,
+        timeout,
+        Some(&cwd),
+        Some(&env),
+        name,
+    )?;
+    let fenced = crate::injection::Segment::untrusted(
+        &format!("cli:{name}"),
+        &crate::error::redact(&output.output),
+    )
+    .render();
+    if output.exit_code != Some(0) {
+        return Err(Error::Provider {
+            provider: name.to_string(),
+            message: format!(
+                "exit {}: {}",
+                output.exit_code.unwrap_or(-1),
+                crate::error::redact(&output.output)
+            ),
+        });
+    }
+    Ok(RunOutput {
+        exit_code: output.exit_code,
+        output: fenced,
+        truncated: output.truncated,
+    })
+}
+
+fn spawn_core(
+    path: &std::path::Path,
+    args: &[&str],
+    prompt: &str,
+    timeout: Duration,
+    cwd: Option<&std::path::Path>,
+    env: Option<&[(String, String)]>,
+    name: &str,
+) -> Result<RunOutput> {
+    let mut command = Command::new(path);
+    command.args(args);
     if let Some(cwd) = cwd {
         command.current_dir(cwd);
     }
-    let mut child = command
-        .args(args)
+    if let Some(env) = env {
+        command.env_clear();
+        for (key, value) in env {
+            command.env(key, value);
+        }
+    }
+    command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(Error::from)?;
+        .stderr(Stdio::piped());
+    // A just-written executable can briefly report ETXTBSY; retry a
+    // few times, then fail explicitly. Never fall back to a shell.
+    let mut attempts = 0;
+    let mut child = loop {
+        match command.spawn() {
+            Ok(child) => break child,
+            Err(error) if error.raw_os_error() == Some(26) && attempts < 20 => {
+                attempts += 1;
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Err(error) => {
+                return Err(Error::Blocked(format!("spawn {name} failed: {error}")));
+            }
+        }
+    };
     if let Some(mut stdin) = child.stdin.take() {
         let prompt = prompt.to_string();
         std::thread::spawn(move || {
@@ -105,8 +238,7 @@ pub fn run_agent_in(
                 let _ = child.kill();
                 let _ = child.wait();
                 return Err(Error::Timeout(format!(
-                    "agent {} exceeded {}s timeout",
-                    agent.name,
+                    "agent {name} exceeded {}s timeout",
                     timeout.as_secs()
                 )));
             }
@@ -115,11 +247,15 @@ pub fn run_agent_in(
     };
     let (out, out_truncated) = join(stdout);
     let (err, err_truncated) = join(stderr);
-    let combined = format!("{out}{err}");
+    let truncated = out_truncated || err_truncated;
+    let mut combined = format!("{out}{err}");
+    if truncated {
+        combined.push_str("\n[truncated]");
+    }
     Ok(RunOutput {
         exit_code: status.code(),
-        output: compress_log(&combined).text,
-        truncated: out_truncated || err_truncated,
+        output: combined,
+        truncated,
     })
 }
 
@@ -132,11 +268,11 @@ fn read_capped<R: Read + Send + 'static>(mut reader: R) -> std::thread::JoinHand
             match reader.read(&mut chunk) {
                 Ok(0) | Err(_) => break,
                 Ok(count) => {
-                    if buffer.len() + count <= MAX_OUTPUT_BYTES {
+                    if buffer.len() + count <= MAX_OUTPUT_BYTES / 2 {
                         buffer.extend_from_slice(&chunk[..count]);
                     } else {
                         truncated = true;
-                        let room = MAX_OUTPUT_BYTES.saturating_sub(buffer.len());
+                        let room = (MAX_OUTPUT_BYTES / 2).saturating_sub(buffer.len());
                         buffer.extend_from_slice(&chunk[..room.min(count)]);
                         // Keep draining so the child never blocks.
                     }
