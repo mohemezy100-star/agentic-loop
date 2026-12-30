@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-61 — `docs/THREAT_MODEL.md`. Inputs: tree through 60, `STATE.md`, marker DONE 60 -> NEXT 61.
+62 — `src/injection.rs`. Inputs: THREAT_MODEL, context, `STATE.md`, marker DONE 61 -> NEXT 62.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` `e240aa7`.
@@ -64,22 +64,23 @@
 - 58 `src/review.rs` `ccb7571`.
 - 59 `src/refactor.rs` `740fba9`.
 - 60 `src/project_gen.rs` `3f5fea7`.
-- 61 `docs/THREAT_MODEL.md` 94/220 lines, STRIDE 36 threats, 144 tests pass.
+- 61 `docs/THREAT_MODEL.md` `e975a6a`.
+- 62 `src/injection.rs` 124/280 lines, trust separation, 146 tests pass.
 
 ## Files changed
-- `docs/THREAT_MODEL.md` (new)
+- `src/injection.rs` (new), `src/context.rs`, `src/lib.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- Threats: mitigation + named test + owner per row; script-verified.
+- Injection: untrusted fenced as data; context wires trust per item.
 - STATE budget 700 units, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 144/144 pass.
-- Gate: 36 rows, 27 named tests all exist; no generic warnings.
+- `cargo fmt --check` clean, full suite 146/146 pass.
+- `cargo test injection` passes: untrusted cannot grant permission.
 
 ## Known risks
 - ARCH stale; curl required.
 
 ## Next step
-62 — Next chained prompt (do not start until prompt 62 is given).
+63 — Next chained prompt (do not start until prompt 63 is given).

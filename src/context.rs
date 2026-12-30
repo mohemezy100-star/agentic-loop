@@ -7,6 +7,7 @@
 //! (with a marker) or dropped, and drops are reported, never silent.
 
 use crate::budget::estimate_tokens;
+use crate::injection::{Segment, Trust};
 
 // ============================ SETTINGS ============================
 // Default context budget in estimated tokens when caller passes none.
@@ -44,6 +45,7 @@ pub struct Item {
     pub title: String,
     pub body: String,
     pub age: u32,
+    pub trust: Trust,
 }
 
 impl Item {
@@ -53,6 +55,13 @@ impl Item {
             title: title.to_string(),
             body: body.to_string(),
             age: 0,
+            // Only rules are trusted instructions; file, web, and
+            // tool content enters context as untrusted data.
+            trust: if kind == Kind::Rules {
+                Trust::Trusted
+            } else {
+                Trust::Untrusted
+            },
         }
     }
 
@@ -61,8 +70,18 @@ impl Item {
         self
     }
 
+    pub fn with_trust(mut self, trust: Trust) -> Item {
+        self.trust = trust;
+        self
+    }
+
     fn rendered(&self) -> String {
-        format!("[{}] {}\n{}", self.kind.heading(), self.title, self.body)
+        let segment = Segment {
+            trust: self.trust,
+            source: format!("{} {}", self.kind.heading(), self.title),
+            text: self.body.clone(),
+        };
+        format!("[{}] {}", self.kind.heading(), segment.render())
     }
 }
 
