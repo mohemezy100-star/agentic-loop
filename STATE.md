@@ -55,7 +55,6 @@
 ## Decisions
 - Auth: salted iterated SHA-256, hashed expiring sessions, constant-time, HttpOnly+SameSite=Strict.
 - API: strict JSON, error envelope.
-- HTTP via curl, JSON strict, redacting `Error`.
 - Secrets env-only, redacted.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
