@@ -46,8 +46,7 @@
 - Write: atomic temp+rename, .bak backup, exact-1 patch (0/many fail byte-identical), unified diff.
 - Read: canonical confinement, binary/>1MB refused.
 - Retry/SSE/router: auth never retried; 256KB events; cheapest vs strongest.
-- Tool output cap 120 lines; compress verbatim/fact-scored; context priority rules>state>code>recent>old.
-- Budget chars/4, 90% summary-only, 100% hard stop; types private fields.
+- Compression/context/budget: verbatim facts, priority packing, 90% summary-only.
 - HTTP via curl no shell https-only; JSON strict; one redacting `Error` enum.
 - SETTINGS block in `config.rs`; secrets env-only, named missing/empty errors, redacted `Secret`.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
