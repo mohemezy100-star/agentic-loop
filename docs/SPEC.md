@@ -4,7 +4,7 @@
 A beginner-maintainable, full-stack agentic AI system in Rust above Codex, DeepSeek, Claude Code, Qoder, and other CLI agents, delivering whole projects with least code, highest quality. "No errors or vulnerabilities" is enforced as measurable gates, never assumed.
 
 ## Users and scope
-One local user; CLI plus localhost web UI from the same binary. Agents run as local subprocesses; no cloud account, telemetry, or inbound exposure. Out of scope: multi-user hosting, direct HTTPS model APIs (no TLS in std), unapproved risky actions.
+One local user; CLI plus localhost web UI from the same binary. Agents run as local subprocesses; no cloud account, telemetry, or inbound exposure. Out of scope: multi-user hosting, unapproved risky actions. Live provider HTTPS uses the system curl at a fixed path (std has no TLS): certificate verification on, no redirects, ambient config/proxy disabled, secrets and prompts via stdin config never argv, plain HTTP loopback-only. Chat has no echo fallback; missing keys and provider failures are explicit errors, and mock runs only when explicitly selected and labeled.
 
 ## Features and done criteria
 1. **Task intake and planning** — goal in, numbered plan out. Done: every step has ID, input, output, and a verification command or "manual" marker.

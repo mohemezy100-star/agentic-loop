@@ -50,7 +50,9 @@ impl Metrics {
     }
 }
 
+#[derive(Clone)]
 pub struct ProviderSettings {
+    pub provider: String,
     pub base_url: String,
     pub model: String,
     pub temperature: f64,
@@ -61,6 +63,7 @@ pub struct ProviderSettings {
 impl Default for ProviderSettings {
     fn default() -> Self {
         ProviderSettings {
+            provider: "deepseek".into(),
             base_url: "https://api.deepseek.com".into(),
             model: "deepseek-chat".into(),
             temperature: 0.2,
@@ -243,18 +246,40 @@ impl Api {
         if message.trim().is_empty() || message.chars().count() > 4000 {
             return error(400, "invalid", "message is required (max 4000 chars)");
         }
-        {
-            let raw = estimate_tokens(message);
-            let sent = estimate_tokens(&crate::compress::compress(message, 512).text);
-            let mut metrics = self.metrics.lock().unwrap_or_else(|e| e.into_inner());
-            metrics.provider = "mock".into();
-            metrics.model = "offline-echo".into();
-            metrics.raw_tokens += raw;
-            metrics.sent_tokens += sent;
+        let settings = self
+            .provider
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        match live_chat(&settings, message) {
+            Ok((provider, model, reply, usage)) => {
+                let raw = estimate_tokens(message);
+                let sent = estimate_tokens(&crate::compress::compress(message, 512).text);
+                let mut metrics = self.metrics.lock().unwrap_or_else(|e| e.into_inner());
+                metrics.provider = provider.clone();
+                metrics.model = model.clone();
+                metrics.raw_tokens += raw;
+                metrics.sent_tokens += sent;
+                let _ = usage;
+                ok(obj(vec![
+                    ("reply", text(&reply)),
+                    ("provider", text(&provider)),
+                    ("model", text(&model)),
+                    (
+                        "source",
+                        text(if provider == "mock" { "mock" } else { "live" }),
+                    ),
+                ]))
+            }
+            Err(e) => {
+                let mut metrics = self.metrics.lock().unwrap_or_else(|e| e.into_inner());
+                metrics.errors += 1;
+                metrics.provider = settings.provider.clone();
+                metrics.model = settings.model.clone();
+                drop(metrics);
+                provider_error(&e)
+            }
         }
-        // Offline echo until a live provider is wired into chat;
-        // the reply is data, and the UI renders it as text only.
-        ok(obj(vec![("reply", text(&format!("received: {message}")))]))
     }
 
     fn explorer(&self, request: &Request) -> Response {
@@ -322,6 +347,7 @@ impl Api {
     fn provider_settings(&self) -> Response {
         let settings = self.provider.lock().unwrap_or_else(|e| e.into_inner());
         ok(obj(vec![
+            ("provider", text(&settings.provider)),
             ("base_url", text(&settings.base_url)),
             ("model", text(&settings.model)),
             ("temperature", Value::Number(settings.temperature)),
@@ -341,9 +367,17 @@ impl Api {
             return error(400, "invalid", "keys come from the environment only");
         }
         let mut settings = self.provider.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(value) = body.get("provider").and_then(Value::as_str) {
+            if !PROVIDERS.contains(&value) {
+                return error(400, "invalid", "unknown provider");
+            }
+            settings.provider = value.to_string();
+        }
         if let Some(value) = body.get("base_url").and_then(Value::as_str) {
-            if !value.starts_with("https://") && !value.starts_with("http://127.0.0.1") {
-                return error(400, "invalid", "base_url must be https or localhost");
+            let loopback_http =
+                value.starts_with("http://") && crate::providers::ollama::is_loopback_url(value);
+            if !value.starts_with("https://") && !loopback_http {
+                return error(400, "invalid", "base_url must be https or loopback http");
             }
             settings.base_url = value.to_string();
         }
@@ -510,6 +544,93 @@ impl Api {
             ("decision", text(decision.as_str())),
         ]))
     }
+}
+
+/// Route chat to the explicitly selected provider and call it live.
+/// No echo fallback: every failure is an explicit error.
+fn live_chat(
+    settings: &ProviderSettings,
+    message: &str,
+) -> crate::error::Result<(String, String, String, crate::provider::Usage)> {
+    use crate::provider::{ChatRequest, Provider};
+    use crate::providers::{
+        anthropic::Anthropic,
+        mock::{Mock, Script},
+        ollama::Ollama,
+        openai_compat::OpenAiCompat,
+    };
+    use crate::types::{Message, Role};
+
+    // Router sees only the selected provider as available, so the
+    // selection is explicit (mock included) and never substituted.
+    let mut candidates = crate::router::default_candidates();
+    candidates.push(crate::router::Candidate {
+        name: "mock".into(),
+        cost_micros_per_1k: 0,
+        latency_ms: 0,
+        context_tokens: 32_000,
+        strength: 1,
+        failures: 0,
+        available: false,
+    });
+    for candidate in &mut candidates {
+        candidate.available = candidate.name == settings.provider;
+    }
+    let route = crate::router::route(
+        crate::router::Task::Chat,
+        &candidates,
+        estimate_tokens(message),
+        0,
+    )?;
+    let request = ChatRequest::new(vec![Message::new(Role::User, message)?]);
+    let mut provider: Box<dyn Provider> = match route.model.as_str() {
+        "deepseek" => Box::new(OpenAiCompat::new(
+            "deepseek",
+            &settings.base_url,
+            &settings.model,
+            &settings.key_env,
+        )),
+        "anthropic" => Box::new(Anthropic::with_key_env(
+            &settings.base_url,
+            &settings.model,
+            &settings.key_env,
+        )),
+        "ollama" => Box::new(Ollama::new(&settings.base_url, &settings.model)?),
+        "mock" => Box::new(Mock::new(vec![Script::Final(
+            "mock reply: no live model was called".into(),
+        )])),
+        _ => {
+            return Err(crate::error::Error::Blocked(format!(
+                "no provider configured: {}",
+                settings.provider
+            )))
+        }
+    };
+    let mut breaker = crate::retry::Breaker::new();
+    let response = crate::retry::run(
+        &mut breaker,
+        81,
+        || provider.chat(&request),
+        std::thread::sleep,
+    )?;
+    Ok((
+        route.model,
+        settings.model.clone(),
+        response.message.content().to_string(),
+        response.usage,
+    ))
+}
+
+fn provider_error(err: &crate::error::Error) -> Response {
+    use crate::error::Error;
+    let (status, code) = match err {
+        Error::Auth(_) | Error::MissingKey(_) | Error::EmptyKey(_) => (502, "provider_auth"),
+        Error::Timeout(_) => (504, "provider_timeout"),
+        Error::Invalid(_) => (502, "provider_invalid"),
+        Error::Blocked(_) | Error::Denied(_) => (503, "provider_unavailable"),
+        _ => (502, "provider_error"),
+    };
+    error(status, code, &format!("{err}"))
 }
 
 fn provider_configured(name: &str) -> bool {

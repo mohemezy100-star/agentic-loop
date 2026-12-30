@@ -109,6 +109,13 @@ ul{margin:.25rem 0;padding-left:1.2rem}
   <section aria-labelledby="provider-h">
     <h2 id="provider-h">Provider settings</h2>
     <form id="provider-form">
+      <label for="provider">Provider</label>
+      <select id="provider" name="provider">
+        <option value="deepseek">deepseek</option>
+        <option value="anthropic">anthropic</option>
+        <option value="ollama">ollama</option>
+        <option value="mock">mock (explicit, labeled)</option>
+      </select>
       <label for="base-url">Base URL</label>
       <input id="base-url" name="base_url" required>
       <label for="model">Model</label>
@@ -213,7 +220,7 @@ $("chat-form").addEventListener("submit", async (event) => {
   $("chat-input").value = "";
   try {
     const reply = await api("/api/chat", {method: "POST", body: JSON.stringify({message})});
-    addChat("agent", reply.reply || "");
+    addChat("agent (" + (reply.provider || "?") + "/" + (reply.source || "?") + ")", reply.reply || "");
   } catch (err) { addChat("error", String(err.message || err)); }
 });
 async function runControl(action) {
@@ -251,6 +258,7 @@ $("show-diff").addEventListener("click", async () => {
 });
 async function loadProvider() {
   const s = await api("/api/provider-settings");
+  $("provider").value = s.provider;
   $("base-url").value = s.base_url;
   $("model").value = s.model;
   $("temperature").value = s.temperature;
@@ -260,6 +268,7 @@ async function loadProvider() {
 $("provider-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const s = await api("/api/provider-settings", {method: "POST", body: JSON.stringify({
+    provider: $("provider").value,
     base_url: $("base-url").value,
     model: $("model").value,
     temperature: Number($("temperature").value),

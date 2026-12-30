@@ -6,10 +6,14 @@
 //!   certificate fails closed. No flag can disable verification.
 //! - Only `https://` URLs, plus `http://` to localhost for local tools.
 //! - Redirects are returned to the caller, never followed silently.
-//! - Headers travel in a 0600 temp config file, not in argv, so API
-//!   keys do not appear in process listings. The file is deleted after.
+//! - Headers and body travel in a curl config on stdin, not in argv,
+//!   so API keys and prompts never appear in process listings.
+//! - The transport is the system curl at a fixed path; ambient curl
+//!   config (`-q`) and ambient proxies are disabled, redirects are
+//!   never followed, and certificate verification stays on.
 
-use std::io::Write;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::error::{Error, Result};
@@ -48,37 +52,115 @@ impl Response {
     }
 }
 
+/// Fixed system locations for curl; PATH is never consulted, so a
+/// planted binary cannot become the transport. Missing = fail closed.
+fn system_curl() -> Result<PathBuf> {
+    for candidate in [
+        "/usr/bin/curl",
+        "/bin/curl",
+        "/usr/local/bin/curl",
+        r"C:\Windows\System32\curl.exe",
+    ] {
+        let path = Path::new(candidate);
+        if path.is_file() {
+            return Ok(path.to_path_buf());
+        }
+    }
+    Err(Error::Blocked(
+        "secure transport unavailable: system curl not found".into(),
+    ))
+}
+
 pub fn send(request: &Request) -> Result<Response> {
+    send_via(request, &system_curl()?)
+}
+
+/// Send through a named transport executable. Production callers use
+/// [`send`]; this seam exists for fake-transport tests.
+pub fn send_via(request: &Request, transport: &Path) -> Result<Response> {
     let args = build_args(request)?;
-    let config = write_header_config(&request.headers)?;
-    let mut command = Command::new("curl");
+    let mut command = Command::new(transport);
     command
         .args(&args)
+        .env_remove("http_proxy")
+        .env_remove("https_proxy")
+        .env_remove("all_proxy")
+        .env_remove("HTTP_PROXY")
+        .env_remove("HTTPS_PROXY")
+        .env_remove("ALL_PROXY")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    if let Some(path) = &config {
-        command.arg("--config").arg(path);
-    }
     let mut child = command.spawn().map_err(Error::from)?;
-    if let (Some(body), Some(stdin)) = (&request.body, child.stdin.as_mut()) {
-        let _ = stdin.write_all(body.as_bytes());
+    if let Some(stdin) = child.stdin.as_mut() {
+        let _ = stdin.write_all(stdin_config(request).as_bytes());
     }
     drop(child.stdin.take());
-    let output = child.wait_with_output().map_err(Error::from)?;
-    if let Some(path) = &config {
-        let _ = std::fs::remove_file(path);
+    // Drain stderr on a thread, capped, so a chatty transport cannot
+    // block on a full pipe or allocate without bound.
+    let stderr = child.stderr.take().map(|mut pipe| {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = pipe.by_ref().take(4096).read_to_end(&mut buf);
+            buf
+        })
+    });
+    // Bounded stdout: read at most cap + status marker, then stop.
+    let mut stdout = Vec::new();
+    if let Some(pipe) = child.stdout.take() {
+        let _ = pipe
+            .take((MAX_RESPONSE_BYTES + 64) as u64)
+            .read_to_end(&mut stdout);
     }
-    if !output.status.success() {
+    let oversized = stdout.len() > MAX_RESPONSE_BYTES + 32;
+    if oversized {
+        let _ = child.kill();
+    }
+    let status = child.wait().map_err(Error::from)?;
+    let stderr = stderr
+        .and_then(|handle| handle.join().ok())
+        .unwrap_or_default();
+    if oversized {
+        return Err(Error::Invalid("response exceeds 4 MB cap".into()));
+    }
+    if !status.success() {
         // curl's stderr names the failure class; redact before surfacing.
-        let detail = String::from_utf8_lossy(&output.stderr);
+        let detail = String::from_utf8_lossy(&stderr);
         let first = detail.lines().next().unwrap_or("curl failed");
         return Err(Error::Provider {
             provider: "curl".into(),
             message: crate::error::redact(first),
         });
     }
-    parse_output(&output.stdout)
+    parse_output(&stdout)
+}
+
+/// Curl config for stdin: headers (secrets) and body (prompt) live
+/// here, never in argv.
+fn stdin_config(request: &Request) -> String {
+    let mut config = String::new();
+    for (name, value) in &request.headers {
+        config.push_str(&format!("header = \"{name}: {}\"\n", escape(value)));
+    }
+    if let Some(body) = &request.body {
+        config.push_str(&format!("data-binary = \"{}\"\n", escape(body)));
+    }
+    config
+}
+
+fn escape(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for c in value.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            _ => out.push(c),
+        }
+    }
+    out
 }
 
 fn build_args(request: &Request) -> Result<Vec<String>> {
@@ -91,6 +173,7 @@ fn build_args(request: &Request) -> Result<Vec<String>> {
         validate_header(name, value)?;
     }
     let mut args: Vec<String> = [
+        "-q",
         "--silent",
         "--show-error",
         "--tlsv1.2",
@@ -102,6 +185,14 @@ fn build_args(request: &Request) -> Result<Vec<String>> {
         &TIMEOUT_SECS.to_string(),
         "--max-filesize",
         &MAX_RESPONSE_BYTES.to_string(),
+        "--max-redirs",
+        "0",
+        "--noproxy",
+        "*",
+        "--proxy",
+        "",
+        "--config",
+        "-",
         "--request",
         &method,
         "--write-out",
@@ -110,10 +201,6 @@ fn build_args(request: &Request) -> Result<Vec<String>> {
     .iter()
     .map(|arg| arg.to_string())
     .collect();
-    if request.body.is_some() {
-        args.push("--data-binary".into());
-        args.push("@-".into());
-    }
     args.push("--".into());
     args.push(request.url.clone());
     Ok(args)
@@ -123,20 +210,33 @@ fn validate_url(url: &str) -> Result<&'static str> {
     if url.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Err(Error::Invalid("url contains whitespace/control".into()));
     }
-    if let Some(rest) = url.strip_prefix("https://") {
-        if rest.is_empty() {
-            return Err(Error::Invalid("url has no host".into()));
+    for (prefix, scheme) in [("https://", "https"), ("http://", "http")] {
+        if let Some(rest) = url.strip_prefix(prefix) {
+            let authority = rest.split('/').next().unwrap_or("");
+            if authority.is_empty() || authority.contains('@') {
+                return Err(Error::Invalid("url host missing or has userinfo".into()));
+            }
+            if scheme == "https" || is_loopback_authority(authority) {
+                return Ok(scheme);
+            }
+            return Err(Error::Invalid("plain http is loopback-only".into()));
         }
-        return Ok("https");
-    }
-    if let Some(rest) = url.strip_prefix("http://") {
-        let host = rest.split(['/', ':', '?']).next().unwrap_or("");
-        if matches!(host, "localhost" | "127.0.0.1" | "[::1]") {
-            return Ok("http");
-        }
-        return Err(Error::Invalid("plain http is localhost-only".into()));
     }
     Err(Error::Invalid("url must start with https://".into()))
+}
+
+fn is_loopback_authority(authority: &str) -> bool {
+    let host = if let Some(stripped) = authority.strip_prefix('[') {
+        stripped.split(']').next().unwrap_or("")
+    } else {
+        authority.split(':').next().unwrap_or("")
+    };
+    let host = host.to_ascii_lowercase();
+    if host == "localhost" || host == "::1" {
+        return true;
+    }
+    let parts: Vec<&str> = host.split('.').collect();
+    parts.len() == 4 && parts[0] == "127" && parts.iter().all(|part| part.parse::<u8>().is_ok())
 }
 
 fn validate_header(name: &str, value: &str) -> Result<()> {
@@ -144,35 +244,10 @@ fn validate_header(name: &str, value: &str) -> Result<()> {
         && name
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-    if !name_ok || value.chars().any(|c| c == '\r' || c == '\n') {
+    if !name_ok || value.chars().any(|c| c.is_control()) {
         return Err(Error::Invalid("invalid header".into()));
     }
     Ok(())
-}
-
-fn write_header_config(headers: &[(String, String)]) -> Result<Option<std::path::PathBuf>> {
-    if headers.is_empty() {
-        return Ok(None);
-    }
-    let unique = format!(
-        "agentic-loop-curl-{}-{}.conf",
-        std::process::id(),
-        crate::log::new_run_id()
-    );
-    let path = std::env::temp_dir().join(unique);
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let mut file = options.open(&path).map_err(Error::from)?;
-    for (name, value) in headers {
-        let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
-        writeln!(file, "header = \"{name}: {escaped}\"").map_err(Error::from)?;
-    }
-    Ok(Some(path))
 }
 
 fn parse_output(stdout: &[u8]) -> Result<Response> {
@@ -218,10 +293,14 @@ mod tests {
             assert!(joined.contains("--tlsv1.2"));
             assert!(joined.contains("--max-time 30"));
             assert!(joined.contains("--max-filesize 4194304"));
-            // No short flags at all: every option is a long, auditable name.
+            // Only -q (disable ambient config) may be a short flag.
+            assert_eq!(args.first().map(String::as_str), Some("-q"));
             assert!(args
                 .iter()
-                .all(|arg| !arg.starts_with('-') || arg.starts_with("--")));
+                .skip(1)
+                .all(|arg| { !arg.starts_with('-') || arg.starts_with("--") || arg == "-" }));
+            assert!(joined.contains("--max-redirs 0"));
+            assert!(!joined.contains("--insecure"));
             // The secret header value must never be in argv.
             assert!(!joined.contains("secret"));
         }

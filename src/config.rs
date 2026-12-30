@@ -48,9 +48,11 @@ pub const SETTINGS: Settings = Settings {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConfigError {
     /// Required environment variable is not set.
-    MissingKey(&'static str),
+    MissingKey(String),
     /// Required environment variable is set but empty or whitespace.
-    EmptyKey(&'static str),
+    EmptyKey(String),
+    /// Secret contains control characters; refused before any use.
+    InvalidKey(String),
 }
 
 impl fmt::Display for ConfigError {
@@ -61,6 +63,12 @@ impl fmt::Display for ConfigError {
             }
             ConfigError::EmptyKey(name) => {
                 write!(f, "environment variable is empty: {name}")
+            }
+            ConfigError::InvalidKey(name) => {
+                write!(
+                    f,
+                    "environment variable contains control characters: {name}"
+                )
             }
         }
     }
@@ -94,26 +102,29 @@ impl fmt::Display for Secret {
 
 /// Read a required secret from the environment.
 /// Missing or empty values return a named error; nothing is logged.
-pub fn secret(name: &'static str) -> Result<Secret, ConfigError> {
+pub fn secret(name: &str) -> Result<Secret, ConfigError> {
     secret_from(name, |key| std::env::var(key).ok())
 }
 
 /// Same as [`secret`], with an injectable lookup so tests never touch
 /// the real environment.
 pub fn secret_from(
-    name: &'static str,
+    name: &str,
     lookup: impl Fn(&str) -> Option<String>,
 ) -> Result<Secret, ConfigError> {
     match lookup(name) {
-        None => Err(ConfigError::MissingKey(name)),
-        Some(value) if value.trim().is_empty() => Err(ConfigError::EmptyKey(name)),
+        None => Err(ConfigError::MissingKey(name.to_string())),
+        Some(value) if value.trim().is_empty() => Err(ConfigError::EmptyKey(name.to_string())),
+        Some(value) if value.chars().any(|c| c.is_control()) => {
+            Err(ConfigError::InvalidKey(name.to_string()))
+        }
         Some(value) => Ok(Secret(value)),
     }
 }
 
 /// Read an optional secret: `Ok(None)` when unset, named error when
 /// set but empty (a likely misconfiguration worth surfacing).
-pub fn optional_secret(name: &'static str) -> Result<Option<Secret>, ConfigError> {
+pub fn optional_secret(name: &str) -> Result<Option<Secret>, ConfigError> {
     match secret(name) {
         Ok(value) => Ok(Some(value)),
         Err(ConfigError::MissingKey(_)) => Ok(None),
@@ -130,7 +141,7 @@ mod tests {
         let result = secret_from("DEEPSEEK_API_KEY", |_| None);
         assert_eq!(
             result.err(),
-            Some(ConfigError::MissingKey("DEEPSEEK_API_KEY"))
+            Some(ConfigError::MissingKey("DEEPSEEK_API_KEY".into()))
         );
     }
 
@@ -139,7 +150,7 @@ mod tests {
         let result = secret_from("DEEPSEEK_API_KEY", |_| Some("  ".to_string()));
         assert_eq!(
             result.err(),
-            Some(ConfigError::EmptyKey("DEEPSEEK_API_KEY"))
+            Some(ConfigError::EmptyKey("DEEPSEEK_API_KEY".into()))
         );
     }
 

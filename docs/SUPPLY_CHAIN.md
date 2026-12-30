@@ -25,7 +25,7 @@ crates there is nothing to download, vendor, or audit upstream.
 
 | Tool | Used by | Why | If missing |
 |---|---|---|---|
-| `curl` | `src/http_client.rs` | HTTPS with TLS (std has no TLS) | provider/web calls fail closed |
+| `curl` (fixed system path, never PATH) | `src/http_client.rs` | Live provider/web HTTPS with verified TLS (std has no TLS); `-q`, no proxy, no redirects, stdin config | calls fail closed, no echo/plain-HTTP fallback |
 | `cargo` | `src/tools/run.rs` allowlist | build/test commands | command rejected/not found |
 | `git` | `src/tools/git.rs`, run allowlist | status/diff/commit | git tool fails closed |
 | `codex`, `claude`, `qoder` | `src/cli_agents.rs` discovery | optional CLI agents | reported unavailable |

@@ -28,16 +28,16 @@ pub struct OpenAiCompat {
     name: String,
     base_url: String,
     model: String,
-    key_env: &'static str,
+    key_env: String,
 }
 
 impl OpenAiCompat {
-    pub fn new(name: &str, base_url: &str, model: &str, key_env: &'static str) -> OpenAiCompat {
+    pub fn new(name: &str, base_url: &str, model: &str, key_env: &str) -> OpenAiCompat {
         OpenAiCompat {
             name: name.to_string(),
             base_url: base_url.trim_end_matches('/').to_string(),
             model: model.to_string(),
-            key_env,
+            key_env: key_env.to_string(),
         }
     }
 
@@ -55,7 +55,7 @@ impl OpenAiCompat {
     }
 
     fn key(&self) -> Result<String> {
-        config::secret(self.key_env)
+        config::secret(&self.key_env)
             .map(|secret| secret.expose().to_string())
             .map_err(Error::from)
     }

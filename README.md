@@ -64,9 +64,15 @@ $env:ANTHROPIC_API_KEY = "your-key-here"
 | Ollama (local) | http://127.0.0.1:11434/v1 | llama3.1 | none |
 | Mock (offline) | none | scripted | none |
 
-Provider settings (base URL, model, temperature, budget) are
-editable in the dashboard. The UI shows only the last 4 characters
-of a key, never the full key. Ollama is localhost-only by default.
+Provider settings (provider, base URL, model, temperature, budget)
+are editable in the dashboard. Chat calls the selected live
+provider through the router; there is no echo fallback, so a
+missing key or provider failure is an explicit error. Mock works
+only when explicitly selected and is labeled mock. HTTPS uses the
+system curl at a fixed path with certificate verification on, no
+redirects, and ambient config/proxy disabled; plain HTTP is
+loopback-only. The UI shows only the last 4 characters of a key,
+never the full key. Ollama is localhost-only by default.
 
 ## CLI agents
 

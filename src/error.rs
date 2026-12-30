@@ -15,9 +15,9 @@ pub enum Error {
     /// Filesystem or process I/O failure.
     Io(std::io::Error),
     /// Required environment variable is not set (name only).
-    MissingKey(&'static str),
+    MissingKey(String),
     /// Required environment variable is set but empty (name only).
-    EmptyKey(&'static str),
+    EmptyKey(String),
     /// Authentication or authorization failed (e.g. HTTP 401/403).
     Auth(String),
     /// Policy refused an action (outside workspace, needs approval).
@@ -93,6 +93,9 @@ impl From<crate::config::ConfigError> for Error {
         match error {
             crate::config::ConfigError::MissingKey(name) => Error::MissingKey(name),
             crate::config::ConfigError::EmptyKey(name) => Error::EmptyKey(name),
+            crate::config::ConfigError::InvalidKey(name) => {
+                Error::Invalid(format!("secret in {name} contains control characters"))
+            }
         }
     }
 }
@@ -163,7 +166,7 @@ mod tests {
 
     #[test]
     fn missing_key_names_variable_without_value() {
-        let error: Error = crate::config::ConfigError::MissingKey("DEEPSEEK_API_KEY").into();
+        let error: Error = crate::config::ConfigError::MissingKey("DEEPSEEK_API_KEY".into()).into();
         assert_eq!(
             error.to_string(),
             "missing required environment variable: DEEPSEEK_API_KEY"

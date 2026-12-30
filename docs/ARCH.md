@@ -82,3 +82,4 @@ pub fn delivery_report(outcome: &Outcome, gates: &[GateResult]) -> Result<String
 - Register every new module in `lib.rs` in the same change that adds it.
 - The project compiles (`cargo build`, zero warnings) after every step.
 - `http` binds `127.0.0.1` only; it has no auth or TLS and must never be exposed.
+- Live provider calls go through the router to the selected provider over system curl (fixed path, verified TLS, no redirects/proxy/ambient config, stdin config for secrets/prompts); no echo fallback. Full module-table sync is step 89.
