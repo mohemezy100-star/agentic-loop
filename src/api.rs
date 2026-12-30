@@ -117,6 +117,9 @@ impl Api {
                 ),
             )])),
             ("GET", "/api/metrics") => self.metrics(),
+            ("GET", "/api/explorer") => self.explorer(request),
+            ("GET", "/api/file") => self.file(request),
+            ("GET", "/api/diff") => self.diff(),
             ("GET", "/api/settings") => ok(obj(vec![
                 ("workspace", text(SETTINGS.workspace)),
                 ("state_token_budget", num(SETTINGS.state_token_budget)),
@@ -204,6 +207,68 @@ impl Api {
         // Offline echo until a live provider is wired into chat;
         // the reply is data, and the UI renders it as text only.
         ok(obj(vec![("reply", text(&format!("received: {message}")))]))
+    }
+
+    fn explorer(&self, request: &Request) -> Response {
+        let dir = query_param(request, "path").unwrap_or_default();
+        let base = if dir.is_empty() {
+            match self.workspace.canonicalize() {
+                Ok(path) => path,
+                Err(_) => return error(500, "io", "workspace unavailable"),
+            }
+        } else {
+            match crate::tools::read::resolve(&self.workspace, &dir) {
+                Ok(path) => path,
+                Err(_) => return error(403, "denied", "path escapes workspace"),
+            }
+        };
+        let mut entries: Vec<Value> = Vec::new();
+        if let Ok(read) = std::fs::read_dir(&base) {
+            let mut names: Vec<(String, bool)> = read
+                .flatten()
+                .filter_map(|entry| {
+                    let name = entry.file_name().to_string_lossy().into_owned();
+                    if name == ".git" || name == "target" {
+                        return None;
+                    }
+                    let is_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
+                    Some((name, is_dir))
+                })
+                .collect();
+            names.sort();
+            names.truncate(500); // maximum 500 files listed
+            for (name, is_dir) in names {
+                let path = if dir.is_empty() {
+                    name.clone()
+                } else {
+                    format!("{dir}/{name}")
+                };
+                entries.push(obj(vec![
+                    ("name", text(&name)),
+                    ("path", text(&path)),
+                    ("dir", Value::Bool(is_dir)),
+                ]));
+            }
+        }
+        ok(obj(vec![("entries", Value::Array(entries))]))
+    }
+
+    fn file(&self, request: &Request) -> Response {
+        let path = query_param(request, "path").unwrap_or_default();
+        match crate::tools::read::read_range(&self.workspace, &path, 1, 500) {
+            Ok(content) => ok(obj(vec![
+                ("path", text(&path)),
+                ("content", text(&content)),
+            ])),
+            Err(_) => error(403, "denied", "path escapes workspace or unreadable"),
+        }
+    }
+
+    fn diff(&self) -> Response {
+        match crate::tools::git::diff() {
+            Ok(diff) => ok(obj(vec![("diff", text(&diff))])),
+            Err(_) => ok(obj(vec![("diff", text("no diff available"))])),
+        }
     }
 
     fn metrics(&self) -> Response {
@@ -350,6 +415,37 @@ fn task_json(task: &Task) -> Value {
     ])
 }
 
+fn query_param(request: &Request, name: &str) -> Option<String> {
+    let query = request.path.split('?').nth(1)?;
+    for pair in query.split('&') {
+        if let Some((key, value)) = pair.split_once('=') {
+            if key == name {
+                return Some(percent_decode(value));
+            }
+        }
+    }
+    None
+}
+
+fn percent_decode(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
+            if let Ok(byte) = u8::from_str_radix(hex, 16) {
+                out.push(byte);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(if bytes[i] == b'+' { b' ' } else { bytes[i] });
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 fn obj(fields: Vec<(&str, Value)>) -> Value {
     Value::Object(
         fields
@@ -401,6 +497,22 @@ mod tests {
             ..Metrics::default()
         };
         assert_eq!(metrics.compression_saved_percent(), 68);
+    }
+
+    #[test]
+    fn explorer_blocks_traversal() {
+        let api = api("explorer");
+        for path in [
+            "/api/file?path=../secret.txt",
+            "/api/file?path=%2e%2e%2fsecret.txt",
+            "/api/file?path=/etc/passwd",
+            "/api/explorer?path=..",
+        ] {
+            let response = api.route(&request("GET", path, ""));
+            assert_eq!(response.status, 403, "{path}");
+        }
+        let ok = api.route(&request("GET", "/api/explorer", ""));
+        assert_eq!(ok.status, 200);
     }
 
     fn api(tag: &str) -> Api {

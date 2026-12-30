@@ -100,6 +100,12 @@ ul{margin:.25rem 0;padding-left:1.2rem}
     <h2 id="metrics-h">Dashboard</h2>
     <ul id="metrics"><li class="muted">loading…</li></ul>
   </section>
+  <section aria-labelledby="explorer-h">
+    <h2 id="explorer-h">Project explorer</h2>
+    <ul id="explorer"><li class="muted">loading…</li></ul>
+    <button id="show-diff" type="button">Show diff</button>
+    <pre id="viewer" aria-live="polite"></pre>
+  </section>
   <section aria-labelledby="files-h">
     <h2 id="files-h">Workspace files</h2>
     <ul id="files"><li class="muted">loading…</li></ul>
@@ -202,6 +208,29 @@ async function runControl(action) {
 }
 $("run-cancel").addEventListener("click", () => runControl("cancel"));
 $("run-resume").addEventListener("click", () => runControl("resume"));
+async function loadExplorer(dir) {
+  const data = await api("/api/explorer" + (dir ? "?path=" + encodeURIComponent(dir) : ""));
+  const list = $("explorer");
+  list.replaceChildren();
+  for (const entry of data.entries || []) {
+    const li = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = entry.name + (entry.dir ? "/" : "");
+    button.addEventListener("click", async () => {
+      if (entry.dir) { await loadExplorer(entry.path); return; }
+      const file = await api("/api/file?path=" + encodeURIComponent(entry.path));
+      $("viewer").textContent = file.content; // numbered lines, text only
+    });
+    li.append(button);
+    list.append(li);
+  }
+}
+$("show-diff").addEventListener("click", async () => {
+  const data = await api("/api/diff");
+  $("viewer").textContent = data.diff;
+});
+loadExplorer("");
 $("refresh").addEventListener("click", refresh);
 refresh();
 // Refresh at most once per second; no chart library.
