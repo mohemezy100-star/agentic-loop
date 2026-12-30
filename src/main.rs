@@ -1,17 +1,21 @@
-//! Binary entry point: wires config, providers, tools, loop,
-//! API, events, and frontend into one local application.
+//! Binary entry point. Host mode is the default: a host agent
+//! (Codex, Claude Code, Gemini, ...) provides model and execution,
+//! this layer provides STATE, gates, and compression. Providers,
+//! server, dashboard, and auth are optional serve mode only.
 //!
-//! Usage:
-//!   agentic-loop            serve UI+API on 127.0.0.1 (default)
-//!   agentic-loop serve [port]
-//!   agentic-loop run <goal> plan with the loop's planner
+//! Usage (host mode first, no keys or network needed):
+//!   agentic-loop            print this help (host mode)
 //!   agentic-loop host <cmd> JSON stdin/stdout for a host agent
 //!   agentic-loop mcp        MCP tools over stdio
 //!   agentic-loop install <target> [--agents a,b] [--dry-run]
 //!   agentic-loop doctor [target]   JSON host-integration checks
+//!   agentic-loop run <goal> plan with the loop's planner
+//!   agentic-loop serve [port]      OPTIONAL dashboard+API+providers
 //!   agentic-loop version
 //!
-//! Optional auth: set AGENTIC_USER and AGENTIC_PASSWORD.
+//! Serve mode only: optional auth via AGENTIC_USER/AGENTIC_PASSWORD,
+//! providers via their env keys. Chat has no echo fallback; mock is
+//! demo only and runs only when explicitly selected and labeled.
 
 #![forbid(unsafe_code)]
 
@@ -32,6 +36,16 @@ use agentic_loop::provider::Provider;
 use agentic_loop::providers::mock::{Mock, Script};
 use agentic_loop::server::Server;
 use agentic_loop::tools;
+
+const HELP: &str = "agentic-loop — host layer first (no keys, no network)\n\
+  host <cmd>            JSON stdin/stdout: compress context skeleton index rag prompt memory-store memory-recall state\n\
+  mcp                   MCP tools over stdio for host agents\n\
+  install <target> [--agents a,b] [--dry-run]\n\
+  doctor [target]       JSON host-integration checks with exact fixes\n\
+  run <goal>            plan with the loop planner\n\
+  serve [port]          OPTIONAL dashboard + API + providers + auth\n\
+  version\n\
+Host agent provides model and execution; see AGENTS.md + STATE.md.\n";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -54,7 +68,7 @@ fn main() {
                 .and_then(|port| port.parse().ok())
                 .unwrap_or(SETTINGS.ui_port),
         ),
-        None => serve(SETTINGS.ui_port),
+        None | Some("help") | Some("--help") => print!("{HELP}"),
         Some(other) => {
             eprintln!("unknown command: {other}");
             eprintln!(
@@ -97,7 +111,7 @@ fn serve(port: u16) {
 
 fn run_goal(goal: &str) {
     if goal.trim().is_empty() {
-        eprintln!("usage: agentic-loop run <goal>");
+        eprint!("{HELP}");
         std::process::exit(2);
     }
     // Providers: offline mock proves the wiring without keys;

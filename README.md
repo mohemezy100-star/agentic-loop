@@ -6,9 +6,33 @@ PLAN -> ACT -> OBSERVE -> VERIFY -> COMPRESS loop, compresses
 context, tool outputs, and code, and delivers complete projects
 with the least code and highest quality.
 
-Rust 2021, standard library only, zero crates. One binary: CLI plus
-a localhost web dashboard. A new user reaches the dashboard in
-under 10 minutes (usually under one).
+Rust 2021, standard library only, zero crates.
+
+## Host mode (default)
+
+The host agent (Codex, Claude Code, Gemini, Qoder, DeepSeek, ...)
+provides model and execution; this layer provides `STATE.md`,
+gates, and compression. Host mode needs no API keys and no network:
+
+```sh
+cargo build --release
+./target/release/agentic-loop install /path/to/project --agents codex,claude,gemini
+./target/release/agentic-loop doctor /path/to/project
+./target/release/agentic-loop mcp        # MCP tools over stdio
+echo '{"text":"...","budget_tokens":200}' | ./target/release/agentic-loop host compress
+```
+
+Canonical rules: `AGENTS.md`. Current state: `STATE.md`. Config
+examples: `agent/configs/`. Running with no arguments prints help
+with host mode first.
+
+## Serve mode (optional)
+
+Providers, server, dashboard, and auth are optional and start only
+with the explicit `serve` command (the run scripts below use it).
+Chat calls the explicitly selected live provider; there is no echo
+fallback, and the mock provider is demo only, explicitly selected
+and labeled.
 
 ## Install
 

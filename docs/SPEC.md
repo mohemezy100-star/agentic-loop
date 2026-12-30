@@ -1,5 +1,12 @@
 # agentic-loop — Product Specification
 
+Host mode is the default: the host agent provides model and
+execution; this layer provides STATE, gates, and compression via
+`host`, `mcp`, `install`, and `doctor` — no provider keys or network
+required. Providers, server, dashboard, and auth are optional serve
+mode, started only by the explicit `serve` command. Chat has no
+echo fallback; mock is demo only, explicitly selected and labeled.
+
 ## Goal
 A beginner-maintainable, full-stack agentic AI system in Rust above Codex, DeepSeek, Claude Code, Qoder, and other CLI agents, delivering whole projects with least code, highest quality. "No errors or vulnerabilities" is enforced as measurable gates, never assumed.
 

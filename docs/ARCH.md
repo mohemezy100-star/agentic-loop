@@ -1,5 +1,12 @@
 # agentic-loop — Architecture
 
+Host mode is the default: the host agent provides model and
+execution; this layer provides STATE, gates, and compression via
+`host`, `mcp`, `install`, and `doctor` — no provider keys or network
+required. Providers, server, dashboard, and auth are optional serve
+mode, started only by the explicit `serve` command. Chat has no
+echo fallback; mock is demo only, explicitly selected and labeled.
+
 One crate, one binary. Rust 2021, std-only, zero dependencies. `src/lib.rs` registers every module; `src/main.rs` only calls `cli::run`. Dependencies point strictly downward by layer: a module may use lower layers only, never its own layer or above. That makes cycles impossible by construction; `agent_loop` calls `provider` and `tools`, never the reverse.
 
 ## Module table
