@@ -9,11 +9,11 @@ sync, 90 clean clone release, 91 adversarial retest, 92 final audit.
 Next: 84 — persistence.
 
 ## Host Track
-Done: H01 host-agents layer abf87f8; H02 canonical AGENTS + adapters 5751844; H03 host CLI 1bf6c92; H04 MCP stdio 3962423; H05 host configs 9bc29fb.
-Files: agent/configs/* (5 examples), agent/DEEPSEEK_SYSTEM.md, agent/QODER.md, STATE.md.
-Decisions: project-local examples only, never global config; all launch `./target/release/agentic-loop mcp`; AGENTS.md canonical.
-Gate: script check 7 files same MCP command + AGENTS.md pointer + no secrets, JSON parses; cargo check exit 0.
-Next: H06.
+Done: H01 host-agents layer abf87f8; H02 canonical AGENTS + adapters 5751844; H03 host CLI 1bf6c92; H04 MCP stdio 3962423; H05 host configs 9bc29fb; H06 host install e325541.
+Files: src/host_install.rs (271 lines), src/main.rs, src/lib.rs, STATE.md.
+Decisions: `install <target> [--agents a,b] [--dry-run]`; existing STATE.md preserved, replaced adapters backed up, idempotent, target-confined.
+Gate: fmt/clippy/test exit 0, 275 passed; live double install no diff, STATE preserved, backup created.
+Next: H07.
 
 ## Risks
 Vendor smoke unrun; DNS rebinding until 85; ARCH sync until 89;
