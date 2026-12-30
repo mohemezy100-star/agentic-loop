@@ -61,7 +61,8 @@ pub struct Snapshot {
 
 impl PartialEq for Event {
     fn eq(&self, other: &Self) -> bool {
-        self.id == other.id
+        self.seq == other.seq
+            && self.id == other.id
             && self.run_id == other.run_id
             && self.kind == other.kind
             && self.data == other.data
@@ -175,8 +176,10 @@ impl Store {
             });
         }
         for item in get_arr(&root, "events")? {
+            let id = get_num(item, "id")? as u64;
             snapshot.events.push(Event {
-                id: get_num(item, "id")? as u64,
+                seq: get_num(item, "seq").map(|v| v as u64).unwrap_or(id),
+                id,
                 run_id: get_str(item, "run_id")?,
                 kind: get_str(item, "kind")?,
                 data: get_str(item, "data")?,
@@ -277,6 +280,7 @@ impl Store {
                         .iter()
                         .map(|e| {
                             obj(vec![
+                                ("seq", num(e.seq)),
                                 ("id", num(e.id)),
                                 ("run_id", text(&e.run_id)),
                                 ("kind", text(&e.kind)),

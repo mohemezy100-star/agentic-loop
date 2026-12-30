@@ -130,6 +130,7 @@ ul{margin:.25rem 0;padding-left:1.2rem}
   </section>
   <section aria-labelledby="events-h">
     <h2 id="events-h">Run events</h2>
+    <p id="stream-status" class="muted">offline</p>
     <ul id="events"><li class="muted">waiting…</li></ul>
   </section>
   <section aria-labelledby="files-h">
@@ -282,6 +283,17 @@ $("provider-form").addEventListener("submit", async (event) => {
   $("status").textContent = "provider settings saved";
 });
 let lastEventId = 0;
+const seenSeq = new Set();
+let stream = null;
+let pollTimer = null;
+function renderEvent(seq, text) {
+  if (seenSeq.has(seq)) return; // deduplicate by sequence
+  seenSeq.add(seq);
+  lastEventId = Math.max(lastEventId, seq);
+  const li = document.createElement("li");
+  li.textContent = "#" + seq + " " + text;
+  $("events").append(li);
+}
 async function pollEvents() {
   try {
     const res = await fetch("/api/events?run=run-1&after=" + lastEventId);
@@ -289,16 +301,38 @@ async function pollEvents() {
     for (const block of body.split("\n\n")) {
       const idLine = block.split("\n").find((l) => l.startsWith("id: "));
       const dataLine = block.split("\n").find((l) => l.startsWith("data: "));
-      if (!idLine || !dataLine) continue; // heartbeat comment
-      lastEventId = Number(idLine.slice(4));
-      const li = document.createElement("li");
-      li.textContent = "#" + lastEventId + " " + dataLine.slice(6);
-      $("events").append(li);
+      if (!idLine || !dataLine) continue;
+      renderEvent(Number(idLine.slice(4)), dataLine.slice(6));
     }
-  } catch (err) { /* reconnect on next poll, replay from lastEventId */ }
+  } catch (err) { /* polling fallback retries */ }
 }
-setInterval(pollEvents, 1000);
-pollEvents();
+function startPolling() {
+  if (pollTimer) return;
+  $("stream-status").textContent = "offline (polling)";
+  pollTimer = setInterval(pollEvents, 1000);
+  pollEvents();
+}
+function startStream() {
+  if (!window.EventSource) { startPolling(); return; }
+  stream = new EventSource("/api/stream");
+  stream.onopen = () => { $("stream-status").textContent = "live"; };
+  stream.onerror = () => {
+    $("stream-status").textContent = "reconnecting";
+    if (stream.readyState === EventSource.CLOSED) startPolling();
+  };
+  for (const name of ["snapshot", "resync", "task", "tool", "provider", "approval", "metrics", "progress", "error", "message"]) {
+    stream.addEventListener(name, (event) => {
+      try {
+        const parsed = JSON.parse(event.data);
+        if (name === "resync") { seenSeq.clear(); refresh(); }
+        renderEvent(parsed.seq, parsed.kind + " " + parsed.data);
+        if (["task", "approval", "metrics", "provider"].includes(name)) refresh();
+      } catch (err) { /* ignore malformed frame */ }
+    });
+  }
+}
+window.addEventListener("pagehide", () => { if (stream) stream.close(); });
+startStream();
 loadProvider();
 loadExplorer("");
 $("refresh").addEventListener("click", refresh);

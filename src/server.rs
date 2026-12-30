@@ -38,12 +38,13 @@ impl Request {
     }
 }
 
-#[derive(Debug, Clone)]
 pub struct Response {
     pub status: u16,
     pub content_type: String,
     pub body: String,
     pub headers: Vec<(String, String)>,
+    /// Live SSE frames after the initial body; None = plain response.
+    pub stream: Option<std::sync::mpsc::Receiver<String>>,
 }
 
 impl Response {
@@ -53,6 +54,7 @@ impl Response {
             content_type: "text/plain; charset=utf-8".into(),
             body: body.to_string(),
             headers: Vec::new(),
+            stream: None,
         }
     }
     pub fn json(status: u16, body: String) -> Response {
@@ -61,6 +63,7 @@ impl Response {
             content_type: "application/json".into(),
             body,
             headers: Vec::new(),
+            stream: None,
         }
     }
 }
@@ -93,8 +96,11 @@ impl Server {
                     Ok((stream, _)) => {
                         if active.load(Ordering::SeqCst) >= MAX_WORKERS {
                             let mut stream = stream;
-                            let _ =
-                                write_response(&mut stream, &Response::text(503, "server busy"));
+                            let _ = write_response(
+                                &mut stream,
+                                Response::text(503, "server busy"),
+                                &shutdown,
+                            );
                             continue;
                         }
                         active.fetch_add(1, Ordering::SeqCst);
@@ -144,7 +150,7 @@ fn handle_connection(mut stream: TcpStream, handler: &Handler, shutdown: &Atomic
         Ok(request) => handler(&request),
         Err(status) => Response::text(status, "bad request"),
     };
-    let _ = write_response(&mut stream, &response);
+    let _ = write_response(&mut stream, response, shutdown);
 }
 
 /// Parse one HTTP/1.1 request. Err(status) on any violation.
@@ -234,7 +240,11 @@ fn read_slice(
     }
 }
 
-fn write_response(stream: &mut TcpStream, response: &Response) -> std::io::Result<()> {
+fn write_response(
+    stream: &mut TcpStream,
+    mut response: Response,
+    shutdown: &AtomicBool,
+) -> std::io::Result<()> {
     let reason = match response.status {
         200 => "OK",
         400 => "Bad Request",
@@ -246,12 +256,14 @@ fn write_response(stream: &mut TcpStream, response: &Response) -> std::io::Resul
         503 => "Service Unavailable",
         _ => "Error",
     };
+    let length = if response.stream.is_some() {
+        String::new()
+    } else {
+        format!("Content-Length: {}\r\n", response.body.len())
+    };
     let mut head = format!(
-        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n",
-        response.status,
-        reason,
-        response.content_type,
-        response.body.len()
+        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\n{}Connection: close\r\n",
+        response.status, reason, response.content_type, length
     );
     for (name, value) in &response.headers {
         head.push_str(&format!("{name}: {value}\r\n"));
@@ -259,7 +271,31 @@ fn write_response(stream: &mut TcpStream, response: &Response) -> std::io::Resul
     head.push_str("\r\n");
     stream.write_all(head.as_bytes())?;
     stream.write_all(response.body.as_bytes())?;
-    stream.flush()
+    stream.flush()?;
+    if let Some(receiver) = response.stream.take() {
+        // SSE: flushed frames, heartbeat every 15s, write timeout
+        // already set; exit on disconnect or server shutdown.
+        loop {
+            if shutdown.load(Ordering::SeqCst) {
+                break;
+            }
+            match receiver.recv_timeout(Duration::from_secs(crate::events::HEARTBEAT_SECS)) {
+                Ok(frame) => {
+                    if frame.is_empty() {
+                        continue;
+                    }
+                    stream.write_all(frame.as_bytes())?;
+                    stream.flush()?;
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                    stream.write_all(crate::events::heartbeat_sse().as_bytes())?;
+                    stream.flush()?;
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+        }
+    }
+    Ok(())
 }
 
 fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {

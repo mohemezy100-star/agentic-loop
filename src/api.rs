@@ -95,6 +95,7 @@ pub struct Api {
     provider: Mutex<ProviderSettings>,
     events: Mutex<crate::events::EventLog>,
     persist: Option<crate::persist::Store>,
+    hub: Mutex<crate::events::Hub>,
 }
 
 impl Api {
@@ -127,6 +128,7 @@ impl Api {
             provider: Mutex::new(provider),
             events: Mutex::new(events),
             persist,
+            hub: Mutex::new(crate::events::Hub::default()),
         }
     }
 
@@ -238,6 +240,7 @@ impl Api {
             ("GET", "/api/provider-settings") => self.provider_settings(),
             ("POST", "/api/provider-settings") => self.update_provider_settings(request),
             ("GET", "/api/events") => self.events(request),
+            ("GET", "/api/stream") => self.stream(request),
             ("GET", "/api/settings") => ok(obj(vec![
                 ("workspace", text(SETTINGS.workspace)),
                 ("state_token_budget", num(SETTINGS.state_token_budget)),
@@ -287,6 +290,35 @@ impl Api {
         }
         let mutating = matches!(request.method.as_str(), "POST" | "PUT" | "PATCH" | "DELETE");
         if !mutating {
+            // Read-only stream: same-origin when headers present,
+            // never tokens in the query string. No custom header
+            // (EventSource cannot send one); mutations unchanged.
+            if path == "/api/stream" {
+                if request.path.contains("token=") {
+                    return Some(error(403, "denied", "query tokens not accepted"));
+                }
+                if let Some(origin) = request.header("origin") {
+                    let ok = ["http://127.0.0.1", "http://localhost", "http://[::1]"]
+                        .iter()
+                        .any(|prefix| {
+                            origin == *prefix
+                                || origin
+                                    .strip_prefix(prefix)
+                                    .map(|rest| rest.starts_with(':'))
+                                    .unwrap_or(false)
+                        });
+                    if !ok {
+                        return Some(error(403, "denied", "cross-site origin rejected"));
+                    }
+                }
+                if request
+                    .header("sec-fetch-site")
+                    .map(|site| site.eq_ignore_ascii_case("cross-site"))
+                    .unwrap_or(false)
+                {
+                    return Some(error(403, "denied", "cross-site request rejected"));
+                }
+            }
             return None; // GET never changes state
         }
         if let Some(origin) = request.header("origin") {
@@ -332,6 +364,10 @@ impl Api {
     }
 
     fn logout(&self, request: &Request) -> Response {
+        self.hub
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .close_all();
         if let Some(token) = request.header("cookie").and_then(token_from_cookie) {
             let mut auth = self.auth.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(auth) = &mut *auth {
@@ -608,11 +644,63 @@ impl Api {
         response
     }
 
-    pub fn record_event(&self, run_id: &str, kind: &str, data: &str) {
-        {
-            let mut log = self.events.lock().unwrap_or_else(|e| e.into_inner());
-            log.record(run_id, kind, data);
+    /// GET /api/stream: snapshot then live deltas, Last-Event-ID
+    /// resume from retention, explicit resync on gap/invalid.
+    fn stream(&self, request: &Request) -> Response {
+        let receiver = {
+            let mut hub = self.hub.lock().unwrap_or_else(|e| e.into_inner());
+            match hub.subscribe() {
+                Some(receiver) => receiver,
+                None => return error(503, "busy", "too many stream clients"),
+            }
+        };
+        let log = self.events.lock().unwrap_or_else(|e| e.into_inner());
+        let last = log.last_seq();
+        let mut body = format!("retry: {}\n\n", crate::events::RETRY_MS);
+        match request.header("last-event-id") {
+            None => body.push_str(&crate::events::snapshot_frame(last, false)),
+            Some(raw) => match raw.parse::<u64>() {
+                Ok(seq) => match log.replay_after(seq) {
+                    Some(events) => {
+                        for event in events {
+                            body.push_str(&event.to_sse());
+                        }
+                    }
+                    None => body.push_str(&crate::events::snapshot_frame(last, true)),
+                },
+                Err(_) => body.push_str(&crate::events::snapshot_frame(last, true)),
+            },
         }
+        drop(log);
+        let mut response = Response::text(200, &body);
+        response.content_type = "text/event-stream; charset=utf-8".into();
+        response
+            .headers
+            .push(("Cache-Control".into(), "no-store".into()));
+        response.stream = Some(receiver);
+        response
+    }
+
+    pub fn stream_clients(&self) -> usize {
+        self.hub
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .client_count()
+    }
+
+    pub fn record_event(&self, run_id: &str, kind: &str, data: &str) {
+        let event = {
+            let mut log = self.events.lock().unwrap_or_else(|e| e.into_inner());
+            log.record(run_id, kind, data)
+        };
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        self.hub
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .publish(&event, now_ms);
         self.persist_snapshot();
     }
 

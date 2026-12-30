@@ -35,6 +35,7 @@ fn snapshot() -> Snapshot {
             updated: 99,
         }],
         events: vec![Event {
+            seq: 7,
             id: 7,
             run_id: "run-1".into(),
             kind: "step".into(),
@@ -146,6 +147,7 @@ fn retention_caps_enforced_and_secret_key_env_refused() {
     let mut snap = snapshot();
     snap.events = (1..=1005)
         .map(|id| Event {
+            seq: id,
             id,
             run_id: "run-1".into(),
             kind: "step".into(),
