@@ -1,0 +1,317 @@
+//! JSON API routing: health, runs, tasks, files, providers,
+//! settings, approvals.
+//!
+//! Strict JSON in, one consistent error envelope out:
+//! `{"error":{"code":"...","message":"..."}}` — messages are
+//! redacted and never expose stack traces or internals.
+//! `POST /api/runs` returns 201 with the run ID and status.
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+
+use crate::config::SETTINGS;
+use crate::error::redact;
+use crate::json::{parse, stringify, Value};
+use crate::policy::{classify, Decision};
+use crate::server::{Handler, Request, Response};
+use crate::tasks::{Status, Task, Tasks};
+
+// ============================ SETTINGS ============================
+pub const MAX_FILES_LISTED: usize = 200;
+const PROVIDERS: [&str; 4] = ["deepseek", "anthropic", "ollama", "mock"];
+// ==================================================================
+
+#[derive(Clone)]
+struct Approval {
+    id: String,
+    action: String,
+    detail: String,
+    decision: String,
+}
+
+pub struct Api {
+    tasks: Tasks,
+    workspace: PathBuf,
+    approvals: Mutex<Vec<Approval>>,
+    counter: AtomicUsize,
+}
+
+impl Api {
+    pub fn new(tasks_file: &Path, workspace: &Path) -> Api {
+        Api {
+            tasks: Tasks::new(tasks_file),
+            workspace: workspace.to_path_buf(),
+            approvals: Mutex::new(Vec::new()),
+            counter: AtomicUsize::new(1),
+        }
+    }
+
+    pub fn handler(self) -> Handler {
+        let api = Arc::new(self);
+        Arc::new(move |request| api.route(request))
+    }
+
+    pub fn route(&self, request: &Request) -> Response {
+        let path = request.path.split('?').next().unwrap_or("");
+        match (request.method.as_str(), path) {
+            ("GET", "/api/health") => ok(obj(vec![
+                ("status", text("ok")),
+                ("version", text(env!("CARGO_PKG_VERSION"))),
+            ])),
+            ("POST", "/api/runs") => self.create_run(request),
+            ("GET", "/api/runs") | ("GET", "/api/tasks") => self.list_tasks(),
+            ("GET", "/api/files") => self.list_files(),
+            ("GET", "/api/providers") => ok(obj(vec![(
+                "providers",
+                Value::Array(
+                    PROVIDERS
+                        .iter()
+                        .map(|name| {
+                            obj(vec![
+                                ("name", text(name)),
+                                ("configured", Value::Bool(provider_configured(name))),
+                            ])
+                        })
+                        .collect(),
+                ),
+            )])),
+            ("GET", "/api/settings") => ok(obj(vec![
+                ("workspace", text(SETTINGS.workspace)),
+                ("state_token_budget", num(SETTINGS.state_token_budget)),
+                ("ui_port", num(SETTINGS.ui_port as usize)),
+                (
+                    "command_timeout_secs",
+                    num(SETTINGS.command_timeout_secs as usize),
+                ),
+            ])),
+            ("GET", "/api/approvals") => self.list_approvals(),
+            ("POST", "/api/approvals") => self.request_approval(request),
+            _ => error(404, "not_found", "route not found"),
+        }
+    }
+
+    fn create_run(&self, request: &Request) -> Response {
+        let body = match strict_json(request) {
+            Ok(body) => body,
+            Err(response) => return response,
+        };
+        let goal = match body.get("goal").and_then(Value::as_str) {
+            Some(goal) if !goal.trim().is_empty() => goal.to_string(),
+            _ => return error(400, "invalid", "goal is required"),
+        };
+        let id = format!("run-{}", self.counter.fetch_add(1, Ordering::SeqCst));
+        match self.tasks.create(&id, &goal, 1) {
+            Ok(task) => Response::json(
+                201,
+                render(obj(vec![
+                    ("id", text(&task.id)),
+                    ("status", text(task.status.as_str())),
+                    ("goal", text(&task.goal)),
+                ])),
+            ),
+            Err(e) => error(400, "invalid", &format!("{e}")),
+        }
+    }
+
+    fn list_tasks(&self) -> Response {
+        match self.tasks.load() {
+            Ok(tasks) => ok(obj(vec![(
+                "tasks",
+                Value::Array(tasks.iter().map(task_json).collect()),
+            )])),
+            Err(e) => error(500, "internal", &format!("{e}")),
+        }
+    }
+
+    fn list_files(&self) -> Response {
+        let mut names: Vec<String> = Vec::new();
+        if let Ok(entries) = std::fs::read_dir(&self.workspace) {
+            for entry in entries.flatten() {
+                if names.len() >= MAX_FILES_LISTED {
+                    break;
+                }
+                names.push(entry.file_name().to_string_lossy().to_string());
+            }
+        }
+        names.sort();
+        ok(obj(vec![(
+            "files",
+            Value::Array(names.iter().map(|n| text(n)).collect()),
+        )]))
+    }
+
+    fn list_approvals(&self) -> Response {
+        let approvals = self.approvals.lock().unwrap_or_else(|e| e.into_inner());
+        ok(obj(vec![(
+            "approvals",
+            Value::Array(
+                approvals
+                    .iter()
+                    .map(|a| {
+                        obj(vec![
+                            ("id", text(&a.id)),
+                            ("action", text(&a.action)),
+                            ("detail", text(&a.detail)),
+                            ("decision", text(&a.decision)),
+                        ])
+                    })
+                    .collect(),
+            ),
+        )]))
+    }
+
+    fn request_approval(&self, request: &Request) -> Response {
+        let body = match strict_json(request) {
+            Ok(body) => body,
+            Err(response) => return response,
+        };
+        let action = body.get("action").and_then(Value::as_str).unwrap_or("");
+        let detail = body.get("detail").and_then(Value::as_str).unwrap_or("");
+        if action.is_empty() {
+            return error(400, "invalid", "action is required");
+        }
+        let decision = classify(action, detail);
+        let id = format!("approval-{}", self.counter.fetch_add(1, Ordering::SeqCst));
+        if decision == Decision::Approve {
+            let mut approvals = self.approvals.lock().unwrap_or_else(|e| e.into_inner());
+            approvals.push(Approval {
+                id: id.clone(),
+                action: action.to_string(),
+                detail: redact(detail),
+                decision: "pending".into(),
+            });
+        }
+        ok(obj(vec![
+            ("id", text(&id)),
+            ("decision", text(decision.as_str())),
+        ]))
+    }
+}
+
+fn provider_configured(name: &str) -> bool {
+    // Presence only; secret values are never read into a response.
+    match name {
+        "deepseek" => std::env::var_os("DEEPSEEK_API_KEY").is_some(),
+        "anthropic" => std::env::var_os("ANTHROPIC_API_KEY").is_some(),
+        _ => true, // ollama and mock need no key
+    }
+}
+
+fn strict_json(request: &Request) -> Result<Value, Response> {
+    parse(&request.body).map_err(|_| error(400, "invalid_json", "body is not strict JSON"))
+}
+
+fn task_json(task: &Task) -> Value {
+    obj(vec![
+        ("id", text(&task.id)),
+        ("goal", text(&task.goal)),
+        ("status", text(task.status.as_str())),
+        ("verified_steps", num(task.verified_steps)),
+        ("total_steps", num(task.total_steps)),
+    ])
+}
+
+fn obj(fields: Vec<(&str, Value)>) -> Value {
+    Value::Object(
+        fields
+            .into_iter()
+            .map(|(key, value)| (key.to_string(), value))
+            .collect(),
+    )
+}
+
+fn text(value: &str) -> Value {
+    Value::String(value.to_string())
+}
+
+fn num(value: usize) -> Value {
+    Value::Number(value as f64)
+}
+
+fn render(value: Value) -> String {
+    stringify(&value).unwrap_or_else(|_| "{}".into())
+}
+
+fn ok(value: Value) -> Response {
+    Response::json(200, render(value))
+}
+
+/// The one error envelope. Redacted, no stack traces, ever.
+fn error(status: u16, code: &str, message: &str) -> Response {
+    Response::json(
+        status,
+        render(obj(vec![(
+            "error",
+            obj(vec![
+                ("code", text(code)),
+                ("message", text(&redact(message))),
+            ]),
+        )])),
+    )
+}
+
+// Keep Status linked for route handlers that report it.
+#[allow(dead_code)]
+fn _status_name(status: Status) -> &'static str {
+    status.as_str()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn api(tag: &str) -> Api {
+        let dir = std::env::temp_dir().join(format!("agentic-api-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::create_dir_all(&dir);
+        Api::new(&dir.join("tasks.json"), &dir)
+    }
+
+    fn request(method: &str, path: &str, body: &str) -> Request {
+        Request {
+            method: method.into(),
+            path: path.into(),
+            headers: Vec::new(),
+            body: body.into(),
+        }
+    }
+
+    #[test]
+    fn post_runs_returns_201_with_id_and_status() {
+        let api = api("runs");
+        let response = api.route(&request("POST", "/api/runs", "{\"goal\":\"ship it\"}"));
+        assert_eq!(response.status, 201);
+        assert!(response.body.contains("\"id\":\"run-1\""));
+        assert!(response.body.contains("\"status\":\"pending\""));
+        let health = api.route(&request("GET", "/api/health", ""));
+        assert_eq!(health.status, 200);
+        for path in [
+            "/api/tasks",
+            "/api/files",
+            "/api/providers",
+            "/api/settings",
+            "/api/approvals",
+        ] {
+            assert_eq!(api.route(&request("GET", path, "")).status, 200, "{path}");
+        }
+    }
+
+    #[test]
+    fn errors_use_envelope_without_stack_traces() {
+        let api = api("errors");
+        let bad = api.route(&request("POST", "/api/runs", "{not json"));
+        assert_eq!(bad.status, 400);
+        assert!(bad.body.contains("\"error\""));
+        assert!(!bad.body.contains("panicked") && !bad.body.contains("src/"));
+        let missing = api.route(&request("GET", "/api/nope", ""));
+        assert_eq!(missing.status, 404);
+        assert!(missing.body.contains("not_found"));
+        let denied = api.route(&request(
+            "POST",
+            "/api/approvals",
+            "{\"action\":\"read_file\",\"detail\":\".env\"}",
+        ));
+        assert!(denied.body.contains("\"decision\":\"deny\""));
+    }
+}

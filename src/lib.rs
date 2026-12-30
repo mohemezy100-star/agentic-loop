@@ -12,6 +12,7 @@
 #![forbid(unsafe_code)]
 
 pub mod agent_loop;
+pub mod api;
 pub mod budget;
 pub mod cli_agents;
 pub mod cli_runner;

@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-41 — `src/server.rs`. Inputs verified: `src/error.rs`, `src/log.rs`, `STATE.md`, marker DONE 40 -> NEXT 41.
+42 — `src/api.rs`. Inputs verified: `src/server.rs`, `src/tasks.rs`, `src/policy.rs`, `STATE.md`, marker DONE 41 -> NEXT 42.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -44,26 +44,27 @@
 - 38 `src/memory.rs` pushed `c6fc7a8`.
 - 39 `src/tasks.rs` pushed `311d578`.
 - 40 `src/policy.rs` pushed `d7b2dbd`.
-- 41 `src/server.rs` 295/380 lines, bounded threaded HTTP server, 112 tests pass.
+- 41 `src/server.rs` pushed `da9f732`.
+- 42 `src/api.rs` 317/360 lines, JSON API routes + error envelope, 114 tests pass.
 
 ## Files changed
-- `src/server.rs` (new), `src/lib.rs` (registers `server`)
+- `src/api.rs` (new), `src/lib.rs` (registers `api`)
 - `STATE.md` (updated)
 
 ## Decisions
-- Server: 127.0.0.1 only, max 32 workers (503 beyond), 2MB body, 10s timeout.
-- Policy: allow/approve/deny, no override.
+- API: health/runs/tasks/files/providers/settings/approvals, strict JSON, redacted error envelope.
+- Server: 127.0.0.1, 32 workers, 10s.
 - HTTP via curl, JSON strict, redacting `Error`.
 - Secrets env-only, redacted.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 112/112 pass.
-- `cargo check` green; health responds while slow client stalls; oversize body 413.
+- `cargo fmt --check` clean, full suite 114/114 pass.
+- `cargo test api` 2/2: POST /api/runs 201 id+status; errors envelope, no stack traces.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-42 — Next chained prompt (do not start until prompt 42 is given).
+43 — Next chained prompt (do not start until prompt 43 is given).
