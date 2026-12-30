@@ -59,3 +59,72 @@ fn state_roundtrip_legacy_corrupt_divergence_redaction() {
     assert!(out.contains("EXTERNAL") && out.contains("corrupt"), "{out}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn plan_gate_handoff_enforcement() {
+    use agentic_loop::host_cli::run;
+    let dir = std::env::temp_dir().join(format!("agentic-pgh96-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("dir");
+    std::fs::write(dir.join("STATE.md"), "# STATE\nNext: 97\n").expect("state");
+    assert_eq!(
+        run("state-write", &dir, r#"{"text":"work\nNext: 97"}"#).0,
+        0
+    );
+    assert_eq!(
+        run(
+            "plan",
+            &dir,
+            r#"{"goal":"g","steps":[{"id":"1","action":"a","gate":"cargo test"}]}"#
+        )
+        .0,
+        0
+    );
+    assert_eq!(
+        run("plan", &dir, r#"{"goal":"g","steps":[{"action":"a"}]}"#).0,
+        2
+    );
+    assert_eq!(run("plan", &dir, r#"{"goal":"g","steps":[{"id":"1","action":"a","gate":"g"},{"id":"1","action":"b","gate":"g"}]}"#).0, 2);
+    assert_eq!(
+        run(
+            "gate",
+            &dir,
+            r#"{"goal":"g","verdict":"pass","evidence":""}"#
+        )
+        .0,
+        2
+    );
+    assert_eq!(
+        run(
+            "gate",
+            &dir,
+            r#"{"goal":"g","verdict":"pass","evidence":"62 passed"}"#
+        )
+        .0,
+        0
+    );
+    let (code, out) = run(
+        "handoff",
+        &dir,
+        r#"{"goal":"g","verdict":"fail","next":"97"}"#,
+    );
+    assert_eq!(code, 2);
+    assert!(!out.contains("DONE ->"), "{out}");
+    assert_eq!(
+        run(
+            "handoff",
+            &dir,
+            r#"{"goal":"g","verdict":"pass","next":"98"}"#
+        )
+        .0,
+        2
+    );
+    let (code, out) = run(
+        "handoff",
+        &dir,
+        r#"{"goal":"g","verdict":"pass","next":"97"}"#,
+    );
+    assert_eq!(code, 0);
+    assert!(out.contains("DONE -> NEXT 97"), "{out}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

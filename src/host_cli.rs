@@ -312,21 +312,86 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
             write_state_md(workspace, &rendered)?;
             Ok(obj(vec![("stored", Value::Bool(true))]))
         }
-        "plan" | "gate" | "handoff" => {
-            // Enforcement helpers: validate shape, host executes.
+        "plan" => {
             let goal = req_str(input, "goal")?;
+            if goal.trim().is_empty() {
+                return Err(Error::Invalid("plan goal empty".into()));
+            }
             let steps = match input.get("steps") {
-                Some(Value::Array(items)) => items.len(),
-                _ => 0,
+                Some(Value::Array(items)) if !items.is_empty() => items,
+                _ => return Err(Error::Invalid("plan steps empty".into())),
             };
-            if goal.trim().is_empty() || (command == "plan" && steps == 0) {
-                return Err(Error::Invalid(format!("{command} needs goal and steps")));
+            let mut ids = Vec::new();
+            for step in steps {
+                let action = step.get("action").and_then(Value::as_str).unwrap_or("");
+                let gate = step.get("gate").and_then(Value::as_str).unwrap_or("");
+                if action.trim().is_empty() || gate.trim().is_empty() {
+                    return Err(Error::Invalid("step needs action and gate".into()));
+                }
+                if let Some(id) = step.get("id").and_then(Value::as_str) {
+                    if ids.contains(&id) {
+                        return Err(Error::Invalid("duplicate step id".into()));
+                    }
+                    ids.push(id);
+                }
             }
             Ok(obj(vec![
-                ("command", text(command)),
+                ("command", text("plan")),
                 ("goal", text(goal)),
-                ("steps", num(steps as u64)),
+                ("steps", num(steps.len() as u64)),
                 ("host_executes", Value::Bool(true)),
+            ]))
+        }
+        "gate" => {
+            let goal = req_str(input, "goal")?;
+            let verdict = req_str(input, "verdict")?;
+            let evidence = input.get("evidence").and_then(Value::as_str).unwrap_or("");
+            if goal.trim().is_empty()
+                || !matches!(verdict, "pass" | "fail" | "blocked")
+                || evidence.trim().is_empty()
+            {
+                return Err(Error::Invalid(
+                    "gate needs goal, verdict pass/fail/blocked, evidence".into(),
+                ));
+            }
+            Ok(obj(vec![
+                ("command", text("gate")),
+                ("goal", text(goal)),
+                ("verdict", text(verdict)),
+                ("evidence", text(evidence)),
+            ]))
+        }
+        "handoff" => {
+            let goal = req_str(input, "goal")?;
+            let verdict = req_str(input, "verdict")?;
+            let next = req_str(input, "next")?;
+            if verdict != "pass" {
+                return Err(Error::Blocked(format!(
+                    "handoff blocked: gate verdict {verdict}, no DONE marker"
+                )));
+            }
+            let store = crate::persist::Store::open(workspace, ".agentic")?;
+            if let Ok(snap) = store.load() {
+                if !snap.state_text.is_empty() {
+                    let persisted_next = snap
+                        .state_text
+                        .lines()
+                        .find(|l| l.starts_with("Next:"))
+                        .map(|l| l.trim_start_matches("Next:").trim());
+                    if let Some(persisted) = persisted_next {
+                        if persisted != next.trim() {
+                            return Err(Error::Invalid(format!(
+                                "handoff next mismatch: persisted {persisted}"
+                            )));
+                        }
+                    }
+                }
+            }
+            Ok(obj(vec![
+                ("command", text("handoff")),
+                ("goal", text(goal)),
+                ("marker", text(&format!("DONE -> NEXT {next}"))),
+                ("next", text(next)),
             ]))
         }
         other => Err(Error::Invalid(format!("unknown host command: {other}"))),
@@ -346,7 +411,9 @@ fn allowed_fields(command: &str) -> Option<&'static [&'static str]> {
         "memory-recall" => &["query"],
         "state" => &[],
         "tool-output" | "state-write" => &["text"],
-        "plan" | "gate" | "handoff" => &["goal", "steps"],
+        "plan" => &["goal", "steps"],
+        "gate" => &["goal", "verdict", "evidence"],
+        "handoff" => &["goal", "verdict", "next"],
         _ => return None,
     })
 }

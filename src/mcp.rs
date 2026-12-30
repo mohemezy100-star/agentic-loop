@@ -63,9 +63,21 @@ const TOOLS: [(&str, &str, &str); 14] = [
         "state-write",
         "Write compressed state",
     ),
-    ("agentic_plan", "plan", "Validate a host plan"),
-    ("agentic_gate", "gate", "Validate a host gate"),
-    ("agentic_handoff", "handoff", "Validate a host handoff"),
+    (
+        "agentic_plan",
+        "plan",
+        "Validate plan: goal plus steps with action and gate",
+    ),
+    (
+        "agentic_gate",
+        "gate",
+        "Validate gate verdict with evidence",
+    ),
+    (
+        "agentic_handoff",
+        "handoff",
+        "Handoff only on gate pass, next must match persisted",
+    ),
     (
         "agentic_state_read",
         "state",
