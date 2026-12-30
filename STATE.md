@@ -44,8 +44,7 @@
 ## Decisions
 - Read: canonical workspace confinement (traversal+symlink escape denied), binary/>1MB refused, numbered ranges.
 - Tools: typed schemas+risk, strict validation.
-- Retry: 429/5xx retry max 3, auth never; breaker 5/30s.
-- SSE/router: complete-event decode 256KB; cheapest vs strongest routing.
+- Retry/SSE/router: auth never retried; 256KB events; cheapest vs strongest.
 - Tool output cap 120 lines; compress verbatim/fact-scored; context priority rules>state>code>recent>old.
 - Budget chars/4, 90% summary-only, 100% hard stop; types private fields.
 - HTTP via curl no shell https-only; JSON strict; one redacting `Error` enum.
