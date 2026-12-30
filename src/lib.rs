@@ -31,6 +31,7 @@ pub mod provider;
 pub mod providers;
 pub mod retry;
 pub mod router;
+pub mod server;
 pub mod sse;
 pub mod tasks;
 pub mod tool_output;

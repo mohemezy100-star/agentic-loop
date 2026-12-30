@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-40 — `src/policy.rs`. Inputs verified: all tool files, `src/tasks.rs`, `STATE.md`, marker DONE 39 -> NEXT 40.
+41 — `src/server.rs`. Inputs verified: `src/error.rs`, `src/log.rs`, `STATE.md`, marker DONE 40 -> NEXT 41.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -43,26 +43,27 @@
 - 37 `src/tools/web.rs` pushed `fa53241`.
 - 38 `src/memory.rs` pushed `c6fc7a8`.
 - 39 `src/tasks.rs` pushed `311d578`.
-- 40 `src/policy.rs` 110/260 lines, allow/approve/deny wired into tools+executor, 110 tests pass.
+- 40 `src/policy.rs` pushed `d7b2dbd`.
+- 41 `src/server.rs` 295/380 lines, bounded threaded HTTP server, 112 tests pass.
 
 ## Files changed
-- `src/policy.rs` (new), `src/lib.rs`, `src/tools/mod.rs`, `src/executor.rs`, write/run specs
+- `src/server.rs` (new), `src/lib.rs` (registers `server`)
 - `STATE.md` (updated)
 
 ## Decisions
-- Policy: read/search/web allow; write/run/delete/commit approve; secret/escape deny (no override).
-- Tasks: atomic checkpoints, crash resume.
+- Server: 127.0.0.1 only, max 32 workers (503 beyond), 2MB body, 10s timeout.
+- Policy: allow/approve/deny, no override.
 - HTTP via curl, JSON strict, redacting `Error`.
 - Secrets env-only, redacted.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 110/110 pass.
-- `cargo test policy` 2/2: read allowed, delete approval, secret/escape denied.
+- `cargo fmt --check` clean, full suite 112/112 pass.
+- `cargo check` green; health responds while slow client stalls; oversize body 413.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-41 — Next chained prompt (do not start until prompt 41 is given).
+42 — Next chained prompt (do not start until prompt 42 is given).
