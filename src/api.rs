@@ -160,6 +160,23 @@ impl Api {
         self
     }
 
+    pub fn try_with_auth(mut self, user: &str, password: &str) -> crate::error::Result<Api> {
+        self.auth = Mutex::new(Some(Auth::try_new(user, password)?));
+        Ok(self)
+    }
+
+    pub fn with_auth_hash(mut self, user: &str, encoded: &str) -> crate::error::Result<Api> {
+        self.auth = Mutex::new(Some(Auth::from_hash(user, encoded)?));
+        Ok(self)
+    }
+
+    pub fn auth_configured(&self) -> bool {
+        self.auth
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some()
+    }
+
     pub fn handler(self) -> Handler {
         let api = Arc::new(self);
         Arc::new(move |request| api.route(request))
@@ -176,8 +193,14 @@ impl Api {
     }
 
     fn route_inner(&self, request: &Request, path: &str) -> Response {
+        if let Some(rejected) = self.dashboard_boundary(request, path) {
+            return rejected;
+        }
         if path == "/api/login" && request.method == "POST" {
             return self.login(request);
+        }
+        if path == "/api/logout" && request.method == "POST" {
+            return self.logout(request);
         }
         if path == "/" && request.method == "GET" {
             return crate::frontend::index();
@@ -246,6 +269,83 @@ impl Api {
         }
     }
 
+    /// Dashboard boundary: loopback Host only (DNS-rebinding
+    /// defense), no cross-site mutations, custom header required,
+    /// per-session CSRF when auth is configured. No CORS emitted.
+    fn dashboard_boundary(&self, request: &Request, path: &str) -> Option<Response> {
+        if let Some(host) = request.header("host") {
+            let name = host
+                .strip_prefix('[')
+                .and_then(|h| h.split(']').next())
+                .unwrap_or_else(|| host.split(':').next().unwrap_or(""));
+            if !matches!(
+                name.to_ascii_lowercase().as_str(),
+                "127.0.0.1" | "localhost" | "::1"
+            ) {
+                return Some(error(403, "denied", "host not allowed"));
+            }
+        }
+        let mutating = matches!(request.method.as_str(), "POST" | "PUT" | "PATCH" | "DELETE");
+        if !mutating {
+            return None; // GET never changes state
+        }
+        if let Some(origin) = request.header("origin") {
+            let ok = ["http://127.0.0.1", "http://localhost", "http://[::1]"]
+                .iter()
+                .any(|prefix| {
+                    origin == *prefix
+                        || origin
+                            .strip_prefix(prefix)
+                            .map(|rest| rest.starts_with(':'))
+                            .unwrap_or(false)
+                });
+            if !ok {
+                return Some(error(403, "denied", "cross-site origin rejected"));
+            }
+        }
+        if let Some(site) = request.header("sec-fetch-site") {
+            if site.eq_ignore_ascii_case("cross-site") {
+                return Some(error(403, "denied", "cross-site request rejected"));
+            }
+        }
+        if request.header("x-agentic-request") != Some("1") {
+            return Some(error(403, "denied", "missing X-Agentic-Request header"));
+        }
+        if path != "/api/login" && self.auth_configured() && self.authorized(request) {
+            let csrf_ok = request
+                .header("cookie")
+                .and_then(token_from_cookie)
+                .map(|token| {
+                    let csrf = request.header("x-agentic-csrf").unwrap_or("");
+                    let mut auth = self.auth.lock().unwrap_or_else(|e| e.into_inner());
+                    match &mut *auth {
+                        Some(auth) => auth.csrf_valid(token, csrf),
+                        None => true,
+                    }
+                })
+                .unwrap_or(false);
+            if !csrf_ok {
+                return Some(error(403, "denied", "missing or invalid CSRF token"));
+            }
+        }
+        None
+    }
+
+    fn logout(&self, request: &Request) -> Response {
+        if let Some(token) = request.header("cookie").and_then(token_from_cookie) {
+            let mut auth = self.auth.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(auth) = &mut *auth {
+                auth.logout(token);
+            }
+        }
+        let mut response = ok(obj(vec![("status", text("logged_out"))]));
+        response.headers.push((
+            "Set-Cookie".into(),
+            "agentic_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0".into(),
+        ));
+        response
+    }
+
     fn authorized(&self, request: &Request) -> bool {
         let mut auth = self.auth.lock().unwrap_or_else(|e| e.into_inner());
         match &mut *auth {
@@ -268,9 +368,20 @@ impl Api {
         let mut auth = self.auth.lock().unwrap_or_else(|e| e.into_inner());
         match &mut *auth {
             None => error(400, "invalid", "auth is not configured"),
-            Some(auth) => match auth.login(user, password) {
-                Some(token) => {
-                    let mut response = ok(obj(vec![("status", text("logged_in"))]));
+            Some(auth) => match auth.login_at(
+                user,
+                password,
+                "127.0.0.1",
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0),
+            ) {
+                Some((token, csrf)) => {
+                    let mut response = ok(obj(vec![
+                        ("status", text("logged_in")),
+                        ("csrf_token", text(&csrf)),
+                    ]));
                     response
                         .headers
                         .push(("Set-Cookie".into(), session_cookie(&token)));
@@ -420,8 +531,41 @@ impl Api {
         if let Some(value) = body.get("base_url").and_then(Value::as_str) {
             let loopback_http =
                 value.starts_with("http://") && crate::providers::ollama::is_loopback_url(value);
-            if !value.starts_with("https://") && !loopback_http {
-                return error(400, "invalid", "base_url must be https or loopback http");
+            if loopback_http {
+                if value.contains(['?', '#']) || value.contains('@') {
+                    return error(
+                        400,
+                        "invalid",
+                        "base_url query/fragment/credentials rejected",
+                    );
+                }
+            } else {
+                // HTTPS, no credentials/query/fragment (SSRF parse).
+                match crate::ssrf::parse_https(value) {
+                    Ok(parsed) => {
+                        let canonical = matches!(
+                            parsed.host.as_str(),
+                            "api.deepseek.com" | "api.anthropic.com"
+                        );
+                        if !canonical
+                            && std::env::var("AGENTIC_ALLOW_CUSTOM_PROVIDER_URL").as_deref()
+                                != Ok("1")
+                        {
+                            return error(
+                                403,
+                                "denied",
+                                "custom provider host requires AGENTIC_ALLOW_CUSTOM_PROVIDER_URL=1",
+                            );
+                        }
+                    }
+                    Err(_) => {
+                        return error(
+                            400,
+                            "invalid",
+                            "base_url must be https without credentials, query, or fragment",
+                        )
+                    }
+                }
             }
             settings.base_url = value.to_string();
         }
@@ -596,6 +740,39 @@ impl Api {
 
 /// Route chat to the explicitly selected provider and call it live.
 /// No echo fallback: every failure is an explicit error.
+/// Canonical host an env key is bound to, per provider.
+pub fn canonical_host(provider: &str) -> Option<&'static str> {
+    match provider {
+        "deepseek" => Some("api.deepseek.com"),
+        "anthropic" => Some("api.anthropic.com"),
+        _ => None,
+    }
+}
+
+/// Env key name to actually use: stripped (empty) for custom hosts
+/// unless both opt-ins are set. The key never reaches a changed
+/// host by default.
+pub fn effective_key_env(settings: &ProviderSettings) -> String {
+    let host = crate::ssrf::parse_https(&settings.base_url)
+        .map(|parsed| parsed.host)
+        .unwrap_or_default();
+    if Some(host.as_str()) == canonical_host(&settings.provider) {
+        return settings.key_env.clone();
+    }
+    // Literal loopback is the local trust boundary (Ollama/fake
+    // transport tests); remote changed hosts get no key by default.
+    if crate::providers::ollama::is_loopback_url(&settings.base_url) {
+        return settings.key_env.clone();
+    }
+    let custom_allowed = std::env::var("AGENTIC_ALLOW_CUSTOM_PROVIDER_URL").as_deref() == Ok("1");
+    let key_allowed = std::env::var("AGENTIC_ALLOW_KEY_TO_CUSTOM_HOST").as_deref() == Ok("1");
+    if custom_allowed && key_allowed {
+        settings.key_env.clone()
+    } else {
+        String::new() // stripped: provider fails missing-key, sends nothing
+    }
+}
+
 fn live_chat(
     settings: &ProviderSettings,
     message: &str,
@@ -636,12 +813,12 @@ fn live_chat(
             "deepseek",
             &settings.base_url,
             &settings.model,
-            &settings.key_env,
+            &effective_key_env(settings),
         )),
         "anthropic" => Box::new(Anthropic::with_key_env(
             &settings.base_url,
             &settings.model,
-            &settings.key_env,
+            &effective_key_env(settings),
         )),
         "ollama" => Box::new(Ollama::new(&settings.base_url, &settings.model)?),
         "mock" => Box::new(Mock::new(vec![Script::Final(
@@ -833,7 +1010,10 @@ mod tests {
         Request {
             method: method.into(),
             path: path.into(),
-            headers: Vec::new(),
+            headers: vec![
+                ("Host".into(), "127.0.0.1:8787".into()),
+                ("X-Agentic-Request".into(), "1".into()),
+            ],
             body: body.into(),
         }
     }

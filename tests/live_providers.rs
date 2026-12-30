@@ -60,7 +60,10 @@ fn request(path: &str, body: String) -> Request {
     Request {
         method: "POST".into(),
         path: path.into(),
-        headers: Vec::new(),
+        headers: vec![
+            ("Host".into(), "127.0.0.1:8787".into()),
+            ("X-Agentic-Request".into(), "1".into()),
+        ],
         body,
     }
 }

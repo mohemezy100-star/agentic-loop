@@ -86,12 +86,26 @@ fn serve(port: u16) {
         let _ = std::fs::create_dir_all(parent);
     }
     let mut api = Api::new(&tasks_file, workspace);
-    if let (Ok(user), Ok(password)) = (
-        std::env::var("AGENTIC_USER"),
-        std::env::var("AGENTIC_PASSWORD"),
-    ) {
-        api = api.with_auth(&user, &password);
-        println!("auth enabled for user {user}");
+    if let Ok(user) = std::env::var("AGENTIC_USER") {
+        let configured = if let Ok(hash) = std::env::var("AGENTIC_PASSWORD_HASH") {
+            api.with_auth_hash(&user, &hash)
+        } else if let Ok(password) = std::env::var("AGENTIC_PASSWORD") {
+            api.try_with_auth(&user, &password)
+        } else {
+            Ok(api)
+        };
+        match configured {
+            Ok(with_auth) => {
+                api = with_auth;
+                if api.auth_configured() {
+                    println!("auth enabled for user {user}");
+                }
+            }
+            Err(error) => {
+                eprintln!("auth config error: {error}");
+                std::process::exit(1);
+            }
+        }
     }
     api.record_event("run-1", "server_started", "agentic-loop serving locally");
     match Server::start(port, api.handler()) {

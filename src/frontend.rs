@@ -140,9 +140,13 @@ ul{margin:.25rem 0;padding-left:1.2rem}
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
+let csrfToken = sessionStorage.getItem("agentic_csrf") || "";
 async function api(path, options) {
-  const res = await fetch(path, Object.assign({headers: {"Content-Type": "application/json"}}, options || {}));
+  const headers = {"Content-Type": "application/json", "X-Agentic-Request": "1"};
+  if (csrfToken) headers["X-Agentic-CSRF"] = csrfToken;
+  const res = await fetch(path, Object.assign({headers}, options || {}));
   const data = await res.json().catch(() => ({}));
+  if (data.csrf_token) { csrfToken = data.csrf_token; sessionStorage.setItem("agentic_csrf", csrfToken); }
   if (!res.ok) throw new Error((data.error && data.error.message) || ("HTTP " + res.status));
   return data;
 }

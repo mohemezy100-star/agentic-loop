@@ -10,3 +10,6 @@ license = "MIT"
 
 [lints.rust]
 unsafe_code = "forbid"
+
+[profile.test]
+opt-level = 2
