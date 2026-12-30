@@ -272,8 +272,8 @@ pub fn run_stdio(workspace: &Path) -> i32 {
 mod tests {
     use super::*;
 
-    fn workspace() -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("agentic-mcp-{}", std::process::id()));
+    fn workspace(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("agentic-mcp-{tag}-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::write(dir.join("STATE.md"), "# STATE\nNext: 84 — persistence.\n");
         dir
@@ -281,7 +281,7 @@ mod tests {
 
     #[test]
     fn handshake_list_and_call_pass() {
-        let dir = workspace();
+        let dir = workspace("handshake");
         let init = handle_line(
             r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}"#,
             &dir,
@@ -318,7 +318,7 @@ mod tests {
 
     #[test]
     fn unknown_method_and_tool_are_json_rpc_errors() {
-        let dir = workspace();
+        let dir = workspace("errors");
         let out = handle_line(r#"{"jsonrpc":"2.0","id":9,"method":"nope"}"#, &dir)
             .expect("error response");
         assert!(out.contains("-32601"), "{out}");
