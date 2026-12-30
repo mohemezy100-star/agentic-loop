@@ -34,6 +34,7 @@ pub mod injection;
 pub mod json;
 pub mod limits;
 pub mod log;
+pub mod mcp;
 pub mod memory;
 pub mod planner;
 pub mod policy;

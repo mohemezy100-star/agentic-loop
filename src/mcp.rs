@@ -1,0 +1,333 @@
+//! MCP server over stdio: host helper functions as MCP tools.
+//!
+//! Usage: `agentic-loop mcp` speaks newline-delimited JSON-RPC 2.0
+//! on stdin/stdout: `initialize`, `tools/list`, `tools/call`, and
+//! `ping`. Stdout carries protocol messages only; logs go to stderr.
+//! Tools delegate to `host_cli` (same workspace confinement, named
+//! errors, no network or API keys). The host provides model and
+//! execution; these tools only compute layer functions.
+
+use std::io::{BufRead, Write};
+use std::path::Path;
+
+use crate::json::{self, Value};
+
+// ============================ SETTINGS ============================
+// Protocol version offered when the client does not name one.
+pub const PROTOCOL_VERSION: &str = "2024-11-05";
+// Server identity reported in the initialize handshake.
+pub const SERVER_NAME: &str = "agentic-loop";
+// ==================================================================
+
+fn text(value: &str) -> Value {
+    Value::String(value.to_string())
+}
+fn obj(fields: Vec<(&str, Value)>) -> Value {
+    Value::Object(
+        fields
+            .into_iter()
+            .map(|(key, value)| (key.to_string(), value))
+            .collect(),
+    )
+}
+
+/// MCP tool name -> host_cli command. One table, no duplicated logic.
+const TOOLS: [(&str, &str, &str); 9] = [
+    (
+        "agentic_compress",
+        "compress",
+        "Compress text to a token budget",
+    ),
+    (
+        "agentic_context",
+        "context",
+        "Pack context items by priority",
+    ),
+    ("agentic_skeleton", "skeleton", "Extract a code skeleton"),
+    ("agentic_index", "index", "Index files and find symbols"),
+    ("agentic_rag", "rag", "BM25 search over supplied files"),
+    ("agentic_prompt", "prompt", "Build a quality-gated prompt"),
+    (
+        "agentic_memory_store",
+        "memory-store",
+        "Store a memory record",
+    ),
+    (
+        "agentic_memory_recall",
+        "memory-recall",
+        "Recall memory records",
+    ),
+    (
+        "agentic_state_read",
+        "state",
+        "Read STATE.md and next steps",
+    ),
+];
+
+fn schema(properties: Vec<(&str, &str)>, required: &[&str]) -> Value {
+    obj(vec![
+        ("type", text("object")),
+        (
+            "properties",
+            Value::Object(
+                properties
+                    .into_iter()
+                    .map(|(name, kind)| (name.to_string(), obj(vec![("type", text(kind))])))
+                    .collect(),
+            ),
+        ),
+        (
+            "required",
+            Value::Array(required.iter().map(|name| text(name)).collect()),
+        ),
+        ("additionalProperties", Value::Bool(false)),
+    ])
+}
+
+fn tool_schema(command: &str) -> Value {
+    match command {
+        "compress" => schema(
+            vec![("text", "string"), ("budget_tokens", "number")],
+            &["text"],
+        ),
+        "context" => schema(
+            vec![("items", "array"), ("budget_tokens", "number")],
+            &["items"],
+        ),
+        "skeleton" => schema(vec![("source", "string"), ("path", "string")], &[]),
+        "index" => schema(
+            vec![("files", "array"), ("paths", "array"), ("symbol", "string")],
+            &[],
+        ),
+        "rag" => schema(
+            vec![("query", "string"), ("files", "array"), ("paths", "array")],
+            &["query"],
+        ),
+        "prompt" => schema(
+            vec![
+                ("task", "string"),
+                ("input", "string"),
+                ("output", "string"),
+                ("gate", "string"),
+                ("context", "string"),
+            ],
+            &["task", "input", "output", "gate"],
+        ),
+        "memory-store" => schema(vec![("text", "string"), ("tags", "array")], &["text"]),
+        "memory-recall" => schema(vec![("query", "string")], &["query"]),
+        _ => schema(vec![], &[]),
+    }
+}
+
+fn tools_list() -> Value {
+    obj(vec![(
+        "tools",
+        Value::Array(
+            TOOLS
+                .iter()
+                .map(|(name, command, description)| {
+                    obj(vec![
+                        ("name", text(name)),
+                        ("description", text(description)),
+                        ("inputSchema", tool_schema(command)),
+                    ])
+                })
+                .collect(),
+        ),
+    )])
+}
+
+fn result(id: Value, value: Value) -> String {
+    let body = obj(vec![
+        ("jsonrpc", text("2.0")),
+        ("id", id),
+        ("result", value),
+    ]);
+    json::stringify(&body).unwrap_or_else(|_| "{}".into())
+}
+
+fn error(id: Value, code: i64, message: &str) -> String {
+    let body = obj(vec![
+        ("jsonrpc", text("2.0")),
+        ("id", id),
+        (
+            "error",
+            obj(vec![
+                ("code", Value::Number(code as f64)),
+                ("message", text(message)),
+            ]),
+        ),
+    ]);
+    json::stringify(&body).unwrap_or_else(|_| "{}".into())
+}
+
+fn call_tool(workspace: &Path, params: &Value) -> Result<Value, String> {
+    let name = params
+        .get("name")
+        .and_then(Value::as_str)
+        .ok_or("missing tool name")?;
+    let command = TOOLS
+        .iter()
+        .find(|(tool, _, _)| *tool == name)
+        .map(|(_, command, _)| *command)
+        .ok_or_else(|| format!("unknown tool: {name}"))?;
+    let arguments = params
+        .get("arguments")
+        .cloned()
+        .unwrap_or(Value::Object(Vec::new()));
+    let input = json::stringify(&arguments).map_err(|e| format!("{e}"))?;
+    let (code, output) = crate::host_cli::run(command, workspace, &input);
+    Ok(obj(vec![
+        (
+            "content",
+            Value::Array(vec![obj(vec![
+                ("type", text("text")),
+                ("text", text(&output)),
+            ])]),
+        ),
+        ("isError", Value::Bool(code != 0)),
+    ]))
+}
+
+/// Handle one newline JSON-RPC message. Notifications (no id)
+/// return `None`: stdout stays protocol-only.
+pub fn handle_line(line: &str, workspace: &Path) -> Option<String> {
+    let request = match json::parse(line) {
+        Ok(request) => request,
+        Err(_) => return Some(error(Value::Null, -32700, "parse error")),
+    };
+    let id = request.get("id").cloned();
+    let method = request.get("method").and_then(Value::as_str).unwrap_or("");
+    let params = request
+        .get("params")
+        .cloned()
+        .unwrap_or(Value::Object(Vec::new()));
+    let id = match id {
+        Some(id) => id,
+        None => {
+            eprintln!("mcp notification: {method}");
+            return None;
+        }
+    };
+    Some(match method {
+        "initialize" => {
+            let version = params
+                .get("protocolVersion")
+                .and_then(Value::as_str)
+                .unwrap_or(PROTOCOL_VERSION);
+            result(
+                id,
+                obj(vec![
+                    ("protocolVersion", text(version)),
+                    (
+                        "capabilities",
+                        obj(vec![(
+                            "tools",
+                            obj(vec![("listChanged", Value::Bool(false))]),
+                        )]),
+                    ),
+                    (
+                        "serverInfo",
+                        obj(vec![
+                            ("name", text(SERVER_NAME)),
+                            ("version", text(env!("CARGO_PKG_VERSION"))),
+                        ]),
+                    ),
+                ]),
+            )
+        }
+        "tools/list" => result(id, tools_list()),
+        "tools/call" => match call_tool(workspace, &params) {
+            Ok(value) => result(id, value),
+            Err(message) => error(id, -32602, &message),
+        },
+        "ping" => result(id, obj(vec![])),
+        other => error(id, -32601, &format!("method not found: {other}")),
+    })
+}
+
+/// Stdio loop for `agentic-loop mcp`. Stdout: protocol only.
+pub fn run_stdio(workspace: &Path) -> i32 {
+    eprintln!("{SERVER_NAME} mcp server on stdio");
+    let stdin = std::io::stdin();
+    let mut stdout = std::io::stdout();
+    for line in stdin.lock().lines() {
+        let line = match line {
+            Ok(line) => line,
+            Err(_) => break,
+        };
+        if line.trim().is_empty() {
+            continue;
+        }
+        if let Some(response) = handle_line(&line, workspace) {
+            if writeln!(stdout, "{response}").is_err() || stdout.flush().is_err() {
+                return 1;
+            }
+        }
+    }
+    0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn workspace() -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("agentic-mcp-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(dir.join("STATE.md"), "# STATE\nNext: 84 — persistence.\n");
+        dir
+    }
+
+    #[test]
+    fn handshake_list_and_call_pass() {
+        let dir = workspace();
+        let init = handle_line(
+            r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}"#,
+            &dir,
+        )
+        .expect("init response");
+        let parsed = json::parse(&init).expect("protocol json only");
+        assert_eq!(
+            parsed
+                .get("result")
+                .and_then(|r| r.get("serverInfo"))
+                .and_then(|s| s.get("name"))
+                .and_then(Value::as_str),
+            Some("agentic-loop")
+        );
+        assert!(handle_line(
+            r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+            &dir
+        )
+        .is_none());
+        let list = handle_line(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#, &dir)
+            .expect("list response");
+        assert!(list.contains("agentic_state_read"), "{list}");
+        assert!(list.contains("agentic_compress"), "{list}");
+        assert!(list.contains("additionalProperties"), "{list}");
+        let call = handle_line(
+            r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"agentic_state_read","arguments":{}}}"#,
+            &dir,
+        )
+        .expect("call response");
+        assert!(call.contains("84"), "{call}");
+        assert!(call.contains("\"isError\":false"), "{call}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn unknown_method_and_tool_are_json_rpc_errors() {
+        let dir = workspace();
+        let out = handle_line(r#"{"jsonrpc":"2.0","id":9,"method":"nope"}"#, &dir)
+            .expect("error response");
+        assert!(out.contains("-32601"), "{out}");
+        let out = handle_line(
+            r#"{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"nope","arguments":{}}}"#,
+            &dir,
+        )
+        .expect("error response");
+        assert!(out.contains("-32602"), "{out}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
