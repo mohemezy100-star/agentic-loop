@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-31 — `src/tools/mod.rs`. Inputs verified: `src/executor.rs`, `src/types.rs`, `STATE.md`, marker DONE 30 -> NEXT 31.
+32 — `src/tools/read.rs`. Inputs verified: `src/tools/mod.rs`, `STATE.md`, marker DONE 31 -> NEXT 32.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -34,15 +34,16 @@
 - 28 `src/sse.rs` pushed `e0aaaac`.
 - 29 `src/retry.rs` pushed `75eddf4`.
 - 30 `src/providers/mock.rs` pushed `1da2e97`.
-- 31 `src/tools/mod.rs` 265/300 lines, typed registry+dispatch, 89 tests pass.
+- 31 `src/tools/mod.rs` pushed `0701c7c`.
+- 32 `src/tools/read.rs` 152/220 lines, bounded workspace reads, 92 tests pass.
 
 ## Files changed
-- `src/tools/mod.rs` (new), `src/lib.rs` (registers `tools`)
+- `src/tools/read.rs` (new), `src/tools/mod.rs` (registers `read`, builtin uses it)
 - `STATE.md` (updated)
 
 ## Decisions
-- Tools: typed schemas+risk, unknown/extra/missing/wrong-type rejected, read_file safe path.
-- Mock: scripted offline queue.
+- Read: canonical workspace confinement (traversal+symlink escape denied), binary/>1MB refused, numbered ranges.
+- Tools: typed schemas+risk, strict validation.
 - Retry: 429/5xx retry max 3, auth never; breaker 5/30s.
 - SSE/router: complete-event decode 256KB; cheapest vs strongest routing.
 - Tool output cap 120 lines; compress verbatim/fact-scored; context priority rules>state>code>recent>old.
@@ -52,12 +53,12 @@
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 89/89 pass.
-- `cargo check` green; `cargo test tools` 2/2: unknown/extra rejected, metachar path rejected.
+- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 92/92 pass.
+- `cargo test read` 3/3 new: allowed range, ../ and symlink escape denied, binary/oversize refused.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-32 — Next chained prompt (do not start until prompt 32 is given).
+33 — Next chained prompt (do not start until prompt 33 is given).

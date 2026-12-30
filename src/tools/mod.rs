@@ -11,9 +11,7 @@ use crate::json::Value;
 use crate::planner::Risk;
 use crate::types::{ToolCall, ToolResult};
 
-// ============================ SETTINGS ============================
-pub const MAX_READ_BYTES: u64 = 256 * 1024;
-// ==================================================================
+pub mod read;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -191,32 +189,10 @@ fn kind_name(kind: Kind) -> &'static str {
     }
 }
 
-fn read_file(args: &Value) -> Result<String> {
-    let path = args
-        .get("path")
-        .and_then(Value::as_str)
-        .ok_or_else(|| Error::Invalid("missing path".into()))?;
-    check_path(path)?;
-    let metadata = std::fs::metadata(path).map_err(Error::from)?;
-    if metadata.len() > MAX_READ_BYTES {
-        return Err(Error::Invalid("file exceeds read cap".into()));
-    }
-    std::fs::read_to_string(path).map_err(Error::from)
-}
-
 /// Registry with the built-in tools.
 pub fn builtin_registry() -> Registry {
     let mut registry = Registry::new();
-    registry.register(ToolSpec {
-        name: "read_file",
-        risk: Risk::Low,
-        fields: &[Field {
-            name: "path",
-            kind: Kind::Path,
-            required: true,
-        }],
-        handler: read_file,
-    });
+    registry.register(read::spec());
     registry
 }
 
