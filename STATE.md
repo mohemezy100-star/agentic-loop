@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-69 — concurrency audit. Inputs: fuzz/server/tasks/events, `STATE.md`, DONE 68 -> NEXT 69.
+70 — `docs/SUPPLY_CHAIN.md`. Inputs: audit, Cargo.toml, `STATE.md`, DONE 69 -> NEXT 70.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` e240aa7.
@@ -72,21 +72,22 @@
 - 66 `tests/ssrf.rs` ebf87e4.
 - 67 `src/limits.rs` 07f2b80.
 - 68 `tests/fuzz.rs` 46f49e9.
-- 69 concurrency audit, server shutdown fix, 163 tests pass.
+- 69 concurrency audit 6f9cff2.
+- 70 `docs/SUPPLY_CHAIN.md` 63/160 lines, one package.
 
 ## Files changed
-- `src/server.rs` (cancellation releases workers)
+- `docs/SUPPLY_CHAIN.md` (new)
 - `STATE.md` (updated)
 
 ## Decisions
-- Concurrency: no lock held during network/disk I/O.
+- Supply chain: std only, named system tools, offline build.
 
 ## Gate evidence
 - `cargo fmt --check` clean, full suite 151+12 pass.
-- `cargo test` pass; cancellation releases <1s.
+- `cargo tree --offline`: exactly one package, zero crates.
 
 ## Known risks
 - ARCH stale; DNS TOCTOU.
 
 ## Next step
-70 — Next chained prompt (do not start until prompt 70 is given).
+71 — Next chained prompt (do not start until prompt 71 is given).
