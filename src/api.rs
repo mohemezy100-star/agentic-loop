@@ -78,6 +78,7 @@ impl Api {
                 ("version", text(env!("CARGO_PKG_VERSION"))),
             ])),
             ("POST", "/api/runs") => self.create_run(request),
+            ("POST", "/api/chat") => self.chat(request),
             ("GET", "/api/runs") | ("GET", "/api/tasks") => self.list_tasks(),
             ("GET", "/api/files") => self.list_files(),
             ("GET", "/api/providers") => ok(obj(vec![(
@@ -105,7 +106,23 @@ impl Api {
             ])),
             ("GET", "/api/approvals") => self.list_approvals(),
             ("POST", "/api/approvals") => self.request_approval(request),
-            _ => error(404, "not_found", "route not found"),
+            _ => self.run_control(request.method.as_str(), path),
+        }
+    }
+
+    fn run_control(&self, method: &str, path: &str) -> Response {
+        let parts: Vec<&str> = path.split('/').collect();
+        if method != "POST" || parts.len() != 5 || parts[1] != "api" || parts[2] != "runs" {
+            return error(404, "not_found", "route not found");
+        }
+        let result = match parts[4] {
+            "cancel" => self.tasks.cancel(parts[3]),
+            "resume" => self.tasks.resume(parts[3]),
+            _ => return error(404, "not_found", "route not found"),
+        };
+        match result {
+            Ok(task) => ok(task_json(&task)),
+            Err(_) => error(404, "not_found", "run not found or not resumable"),
         }
     }
 
@@ -142,6 +159,20 @@ impl Api {
                 None => error(401, "unauthorized", "invalid credentials"),
             },
         }
+    }
+
+    fn chat(&self, request: &Request) -> Response {
+        let body = match strict_json(request) {
+            Ok(body) => body,
+            Err(response) => return response,
+        };
+        let message = body.get("message").and_then(Value::as_str).unwrap_or("");
+        if message.trim().is_empty() || message.chars().count() > 4000 {
+            return error(400, "invalid", "message is required (max 4000 chars)");
+        }
+        // Offline echo until a live provider is wired into chat;
+        // the reply is data, and the UI renders it as text only.
+        ok(obj(vec![("reply", text(&format!("received: {message}")))]))
     }
 
     fn create_run(&self, request: &Request) -> Response {

@@ -70,9 +70,22 @@ ul{margin:.25rem 0;padding-left:1.2rem}
     </form>
     <p id="status" role="status" aria-live="polite"></p>
   </section>
+  <section aria-labelledby="chat-h">
+    <h2 id="chat-h">Chat</h2>
+    <div id="chat-log" aria-live="polite"></div>
+    <form id="chat-form">
+      <label for="chat-input">Message</label>
+      <input id="chat-input" name="message" autocomplete="off" required>
+      <button type="submit">Send</button>
+    </form>
+  </section>
   <section aria-labelledby="tasks-h">
     <h2 id="tasks-h">Tasks</h2>
     <ul id="tasks"><li class="muted">loading…</li></ul>
+    <label for="run-id">Run ID</label>
+    <input id="run-id" name="run-id" placeholder="run-1">
+    <button id="run-cancel" type="button">Cancel run</button>
+    <button id="run-resume" type="button">Resume run</button>
     <button id="refresh" type="button">Refresh</button>
   </section>
   <section aria-labelledby="approvals-h">
@@ -144,6 +157,36 @@ $("run-form").addEventListener("submit", async (event) => {
     await refresh();
   } catch (err) { $("status").textContent = String(err.message || err); }
 });
+function addChat(role, text) {
+  // textContent only: model HTML (e.g. a script tag) renders as
+  // harmless text, never as markup. Never inject markup here.
+  const line = document.createElement("p");
+  const who = document.createElement("strong");
+  who.textContent = role + ": ";
+  line.append(who, document.createTextNode(text));
+  $("chat-log").append(line);
+}
+$("chat-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const message = $("chat-input").value;
+  addChat("you", message);
+  $("chat-input").value = "";
+  try {
+    const reply = await api("/api/chat", {method: "POST", body: JSON.stringify({message})});
+    addChat("agent", reply.reply || "");
+  } catch (err) { addChat("error", String(err.message || err)); }
+});
+async function runControl(action) {
+  const id = $("run-id").value.trim();
+  if (!id) { $("status").textContent = "enter a run ID first"; return; }
+  try {
+    const run = await api("/api/runs/" + encodeURIComponent(id) + "/" + action, {method: "POST", body: "{}"});
+    $("status").textContent = "run " + run.id + " — " + run.status;
+    await refresh();
+  } catch (err) { $("status").textContent = String(err.message || err); }
+}
+$("run-cancel").addEventListener("click", () => runControl("cancel"));
+$("run-resume").addEventListener("click", () => runControl("resume"));
 $("refresh").addEventListener("click", refresh);
 refresh();
 </script>
@@ -173,5 +216,9 @@ mod tests {
         assert!(INDEX_HTML.contains("aria-live"));
         assert!(INDEX_HTML.contains("Skip to main content"));
         assert!(INDEX_HTML.contains("/api/runs"));
+        // Model HTML is escaped: rendering is textContent-only.
+        assert!(INDEX_HTML.contains("createTextNode"));
+        assert!(!INDEX_HTML.contains("innerHTML"));
+        assert!(INDEX_HTML.contains("/api/chat"));
     }
 }

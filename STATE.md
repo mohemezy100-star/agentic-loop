@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-44 — `src/frontend.rs`. Inputs verified: `src/api.rs`, `STATE.md`, marker DONE 43 -> NEXT 44.
+45 — chat + run controls. Inputs verified: `src/frontend.rs`, `src/api.rs`, `STATE.md`, marker DONE 44 -> NEXT 45.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -47,25 +47,25 @@
 - 41 `src/server.rs` pushed `da9f732`.
 - 42 `src/api.rs` pushed `79a71f7`.
 - 43 `src/auth.rs` pushed `0a064c3`.
-- 44 `src/frontend.rs` 177/700 lines, embedded offline dashboard, 118 tests pass.
+- 44 `src/frontend.rs` pushed `f03e368`.
+- 45 chat + run controls in frontend/API, frontend 224/760 lines, 118 tests pass.
 
 ## Files changed
-- `src/frontend.rs` (new), `src/api.rs` (GET /), `src/lib.rs`
+- `src/frontend.rs`, `src/api.rs` (chat, run cancel/resume)
 - `STATE.md` (updated)
 
 ## Decisions
-- Frontend: embedded HTML/CSS/JS, no CDN, responsive, keyboard accessible, works offline.
-- Auth: hashed sessions, HttpOnly.
+- Chat/run controls: textContent-only rendering, model HTML escaped, never markup.
 - Secrets env-only, redacted.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
 - `cargo fmt --check` clean, full suite 118/118 pass.
-- `cargo check` green; UI has no external URLs, loads from binary.
+- `cargo check` green; no innerHTML, script tag renders as text.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-45 — Next chained prompt (do not start until prompt 45 is given).
+46 — Next chained prompt (do not start until prompt 46 is given).
