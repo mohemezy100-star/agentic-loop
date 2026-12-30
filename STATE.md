@@ -70,7 +70,7 @@
 - `cargo test examples` 2/2: patch task gets patch only; cap held.
 
 ## Known risks
-- ARCH docs stale. Requires system curl.
+- ARCH docs stale; system curl required.
 
 ## Next step
 53 — Next chained prompt (do not start until prompt 53 is given).
