@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-70 — `docs/SUPPLY_CHAIN.md`. Inputs: audit, Cargo.toml, `STATE.md`, DONE 69 -> NEXT 70.
+71 — core unit tests. Inputs: supply chain, core, `STATE.md`, DONE 70 -> NEXT 71.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` e240aa7.
@@ -73,21 +73,22 @@
 - 67 `src/limits.rs` 07f2b80.
 - 68 `tests/fuzz.rs` 46f49e9.
 - 69 concurrency audit 6f9cff2.
-- 70 `docs/SUPPLY_CHAIN.md` 63/160 lines, one package.
+- 70 `docs/SUPPLY_CHAIN.md` 3032dc7.
+- 71 `tests/core_units.rs` 84 cases, 247 tests pass.
 
 ## Files changed
-- `docs/SUPPLY_CHAIN.md` (new)
+- `tests/core_units.rs` (new, 84 focused cases)
 - `STATE.md` (updated)
 
 ## Decisions
-- Supply chain: std only, named system tools, offline build.
+- Units: config/JSON/compress/policy/router/budget covered.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 151+12 pass.
-- `cargo tree --offline`: exactly one package, zero crates.
+- `cargo fmt --check` clean, full suite 151+96 pass.
+- `cargo test`: 84 unit cases, suite under 10s.
 
 ## Known risks
 - ARCH stale; DNS TOCTOU.
 
 ## Next step
-71 — Next chained prompt (do not start until prompt 71 is given).
+72 — Next chained prompt (do not start until prompt 72 is given).
