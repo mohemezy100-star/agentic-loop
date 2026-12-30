@@ -17,6 +17,7 @@ use crate::error::Error;
 use crate::executor::{execute_step, ToolDispatcher};
 use crate::json::Value;
 use crate::planner::Plan;
+use crate::project_gen::{plan as blueprint_plan, Blueprint};
 use crate::verifier::verify_step;
 
 // ============================ SETTINGS ============================
@@ -43,6 +44,19 @@ pub struct LoopReport {
     pub steps_verified: usize,
     /// Compressed running log: decisions and evidence, not raw noise.
     pub summary: String,
+}
+
+/// Generate a project from a blueprint through the loop:
+/// blueprint files become ordered plan steps (see project_gen).
+pub fn run_blueprint(
+    blueprint: &Blueprint,
+    dispatcher: &mut dyn ToolDispatcher,
+    budget: &mut Budget,
+    cancel: &AtomicBool,
+    approved: bool,
+) -> Result<LoopReport, Error> {
+    let plan = blueprint_plan(blueprint)?;
+    Ok(run(&plan, dispatcher, budget, cancel, approved))
 }
 
 /// Run `plan` to verified completion or a named stop.

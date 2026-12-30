@@ -34,6 +34,7 @@ pub mod log;
 pub mod memory;
 pub mod planner;
 pub mod policy;
+pub mod project_gen;
 pub mod prompt;
 pub mod provider;
 pub mod providers;

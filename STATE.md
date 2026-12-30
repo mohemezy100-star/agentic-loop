@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-59 — `src/refactor.rs`. Inputs verified: `src/review.rs`, `src/index.rs`, `STATE.md`, marker DONE 58 -> NEXT 59.
+60 — `src/project_gen.rs`. Inputs: agent_loop, planner, tools, `STATE.md`, marker DONE 59 -> NEXT 60.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` `e240aa7`.
@@ -62,22 +62,23 @@
 - 56 `src/repair.rs` `111a449`.
 - 57 `src/testgen.rs` `659705f`.
 - 58 `src/review.rs` `ccb7571`.
-- 59 `src/refactor.rs` 146/300 lines, dedup proposals, 142 tests pass.
+- 59 `src/refactor.rs` `740fba9`.
+- 60 `src/project_gen.rs` 225/380 lines, blueprint to project, 144 tests pass.
 
 ## Files changed
-- `src/refactor.rs` (new), `src/lib.rs`
+- `src/project_gen.rs` (new), `src/agent_loop.rs`, `src/lib.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- Refactor: shared function; tests before/after; net lines down.
+- Project gen: ordered complete files; loop runs blueprint plan.
 - STATE budget 700 units, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 142/142 pass.
-- `cargo test refactor` 2/2: 3 validators to 1; reduction proven.
+- `cargo fmt --check` clean, full suite 144/144 pass.
+- `cargo check` green; no partial snippets in generated projects.
 
 ## Known risks
 - ARCH stale; curl required.
 
 ## Next step
-60 — Next chained prompt (do not start until prompt 60 is given).
+61 — Next chained prompt (do not start until prompt 61 is given).
