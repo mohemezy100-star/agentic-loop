@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-75 — quality gates. Inputs: bench, source, STATE.md, DONE 74 -> NEXT 75.
+75 — quality. Inputs: bench, STATE.md, DONE 74 -> NEXT 75.
 
 ## Progress ledger
 - 01 docs/SPEC.md e240aa7.
