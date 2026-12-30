@@ -53,7 +53,7 @@
 - Policy: read/search/web allow; write/run/delete/commit approve; secret/escape deny (no override).
 - Tasks: atomic checkpoints, crash resume.
 - HTTP via curl, JSON strict, redacting `Error`.
-- SETTINGS block in `config.rs`; secrets env-only, named missing/empty errors, redacted `Secret`.
+- Secrets env-only, redacted.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
