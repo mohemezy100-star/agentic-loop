@@ -1,8 +1,8 @@
 # STATE
 
 ## Main Queue
-Done through 94: 81-92 as ledger, 93 host-only enforcement.
-Full ledger: docs/LEDGER.md. Next: 95 MCP schemas.
+Done through 95: 81-92 as ledger, 93 host-only enforcement.
+Full ledger: docs/LEDGER.md. Next: 96 plan gate handoff.
 Version 0.3.0 Host-Only Edition. Host Track complete.
 Removed: serve/dashboard/HTTP/SSE/auth/providers/curl/SSRF/
 vendor spawning/standalone task/operational bench; 57 files
@@ -25,3 +25,5 @@ Owner decisions: license, tag/publish authorization.
 Estimated tokens; synthetic bench fixtures; pattern redaction.
 
 Step 94: state roundtrip canonical JSON + rendered STATE.md hash, legacy/corrupt fallback, divergence flag; MCP restart REVIEW-MARKER evidence; tests 61; gate fmt/clippy/test/MCP exit 0. Files src/host_cli.rs src/persist.rs src/bench.rs tests/host_agents.rs tests/persistence.rs STATE.md. Remaining: schemas, plan/gate/handoff, SPEC/CHANGELOG, license.
+
+Step 95: 14 MCP schemas complete, unknown/wrong-type/oversized rejected isError without mutation; tests 62; gate fmt/clippy/test/MCP exit 0. Files src/mcp.rs src/host_cli.rs tests/adversarial.rs STATE.md. Remaining: plan/gate/handoff, SPEC/CHANGELOG, license.
