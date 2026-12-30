@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-51 — `src/prompt.rs`. Inputs verified: `src/context.rs`, `src/compress.rs`, `STATE.md`, marker DONE 50 -> NEXT 51.
+52 — `src/examples.rs`. Inputs verified: `src/prompt.rs`, `STATE.md`, marker DONE 51 -> NEXT 52.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -54,22 +54,23 @@
 - 48 provider settings pushed `cd27afb`.
 - 49 `src/events.rs` pushed `d934a23`.
 - 50 headers + main pushed `789ab15`.
-- 51 `src/prompt.rs` 170/300 lines, 8 quality elements, 126 tests pass.
+- 51 `src/prompt.rs` pushed `dbd168a`.
+- 52 `src/examples.rs` 144/220 lines, max 2 examples 600 tokens, 128 tests pass.
 
 ## Files changed
-- `src/prompt.rs` (new), `src/lib.rs`
+- `src/examples.rs` (new), `src/lib.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- Prompt: role/directive/audience/input/output/constraints/gate/example, compressed context.
+- Examples: relevance-scored, max 2, capped 600 tokens, no padding.
 - STATE budget 700 units, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 126/126 pass.
-- `cargo test prompt` 2/2: all 8 elements; starts You are + Create.
+- `cargo fmt --check` clean, full suite 128/128 pass.
+- `cargo test examples` 2/2: patch task gets patch only; cap held.
 
 ## Known risks
 - ARCH docs stale. Requires system curl.
 
 ## Next step
-52 — Next chained prompt (do not start until prompt 52 is given).
+53 — Next chained prompt (do not start until prompt 53 is given).
