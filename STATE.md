@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-49 — `src/events.rs`. Inputs verified: `src/api.rs`, `src/frontend.rs`, `src/sse.rs`, `STATE.md`, marker DONE 48 -> NEXT 49.
+50 — headers + main wiring. Inputs verified: modules through 49, `STATE.md`, marker DONE 49 -> NEXT 50.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -52,22 +52,23 @@
 - 46 dashboard metrics pushed `6284dd4`.
 - 47 explorer + diff pushed `d03d423`.
 - 48 provider settings pushed `cd27afb`.
-- 49 `src/events.rs` 121/280 lines, ring replay wired API/UI, 123 tests pass.
+- 49 `src/events.rs` pushed `d934a23`.
+- 50 headers 82/180 + main 124/240 wired, 124 tests pass.
 
 ## Files changed
-- `src/events.rs` (new), `src/api.rs`, `src/frontend.rs`, `src/lib.rs`
+- `src/http_headers.rs`, `src/main.rs`, `src/api.rs`, `src/lib.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- Events: max 1000/run ring, replay after last id, heartbeat 15s.
+- Headers: UI ETag/304, API no-store, CSP/nosniff/frame-deny. Main serves 127.0.0.1.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 123/123 pass.
-- `cargo test events` 2/2: after 42 replays 43 onward; ring bounded.
+- `cargo fmt --check` clean, full suite 124/124 pass.
+- `cargo run serve` local; GET /health 200 {status:ok} verified.
 
 ## Known risks
 - ARCH docs stale (settings.rs, new modules). Requires system curl.
 
 ## Next step
-50 — Next chained prompt (do not start until prompt 50 is given).
+51 — Next chained prompt (do not start until prompt 51 is given).

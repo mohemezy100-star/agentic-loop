@@ -119,18 +119,27 @@ impl Api {
     }
 
     pub fn route(&self, request: &Request) -> Response {
-        let path = request.path.split('?').next().unwrap_or("");
+        let path = request.path.split('?').next().unwrap_or("").to_string();
+        let mut response = self.route_inner(request, &path);
+        if crate::http_headers::apply(request, &path, &mut response) {
+            response.status = 304;
+            response.body.clear();
+        }
+        response
+    }
+
+    fn route_inner(&self, request: &Request, path: &str) -> Response {
         if path == "/api/login" && request.method == "POST" {
             return self.login(request);
         }
         if path == "/" && request.method == "GET" {
             return crate::frontend::index();
         }
-        if path != "/api/health" && !self.authorized(request) {
+        if path != "/api/health" && path != "/health" && !self.authorized(request) {
             return error(401, "unauthorized", "login required");
         }
         match (request.method.as_str(), path) {
-            ("GET", "/api/health") => ok(obj(vec![
+            ("GET", "/api/health") | ("GET", "/health") => ok(obj(vec![
                 ("status", text("ok")),
                 ("version", text(env!("CARGO_PKG_VERSION"))),
             ])),

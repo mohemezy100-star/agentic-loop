@@ -1,8 +1,124 @@
-//! Binary entry point. All real work will live in the library modules
-//! (see `docs/ARCH.md`); `main` only delegates, per the architecture.
+//! Binary entry point: wires config, providers, tools, loop,
+//! API, events, and frontend into one local application.
+//!
+//! Usage:
+//!   agentic-loop            serve UI+API on 127.0.0.1 (default)
+//!   agentic-loop serve [port]
+//!   agentic-loop run <goal> plan with the loop's planner
+//!   agentic-loop version
+//!
+//! Optional auth: set AGENTIC_USER and AGENTIC_PASSWORD.
 
 #![forbid(unsafe_code)]
 
+use std::path::Path;
+use std::sync::atomic::AtomicBool;
+
+use agentic_loop::agent_loop;
+use agentic_loop::api::Api;
+use agentic_loop::budget::{Budget, Limits};
+use agentic_loop::cli_agents;
+use agentic_loop::config::SETTINGS;
+use agentic_loop::planner;
+use agentic_loop::provider::Provider;
+use agentic_loop::providers::mock::{Mock, Script};
+use agentic_loop::server::Server;
+use agentic_loop::tools;
+
 fn main() {
-    println!("agentic-loop {}", env!("CARGO_PKG_VERSION"));
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(|arg| arg.as_str()) {
+        Some("version") | Some("--version") => {
+            println!("agentic-loop {}", env!("CARGO_PKG_VERSION"));
+        }
+        Some("run") => run_goal(&args[1..].join(" ")),
+        Some("serve") => serve(
+            args.get(1)
+                .and_then(|port| port.parse().ok())
+                .unwrap_or(SETTINGS.ui_port),
+        ),
+        None => serve(SETTINGS.ui_port),
+        Some(other) => {
+            eprintln!("unknown command: {other}");
+            eprintln!("usage: agentic-loop [serve [port] | run <goal> | version]");
+            std::process::exit(2);
+        }
+    }
+}
+
+fn serve(port: u16) {
+    let workspace = Path::new(SETTINGS.workspace);
+    let tasks_file = workspace.join(".agentic/tasks.json");
+    if let Some(parent) = tasks_file.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let mut api = Api::new(&tasks_file, workspace);
+    if let (Ok(user), Ok(password)) = (
+        std::env::var("AGENTIC_USER"),
+        std::env::var("AGENTIC_PASSWORD"),
+    ) {
+        api = api.with_auth(&user, &password);
+        println!("auth enabled for user {user}");
+    }
+    api.record_event("run-1", "server_started", "agentic-loop serving locally");
+    match Server::start(port, api.handler()) {
+        Ok(server) => {
+            println!("agentic-loop http://{}/", server.addr());
+            println!("health: http://{}/health", server.addr());
+            loop {
+                std::thread::park();
+            }
+        }
+        Err(error) => {
+            eprintln!("failed to start server: {error}");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn run_goal(goal: &str) {
+    if goal.trim().is_empty() {
+        eprintln!("usage: agentic-loop run <goal>");
+        std::process::exit(2);
+    }
+    // Providers: offline mock proves the wiring without keys;
+    // live providers are selected in the UI settings.
+    let mut provider = Mock::new(vec![Script::Final(format!("plan for: {goal}"))]);
+    let provider_name = provider.name().to_string();
+    let provider_health = provider.health();
+    println!("provider {provider_name} health {provider_health:?}");
+    let agents = cli_agents::discover();
+    for agent in &agents {
+        println!("cli agent {}", agent.line());
+    }
+    let registry = tools::builtin_registry();
+    println!("tools: {}", registry.names().join(", "));
+    let plan = match planner::template_plan(goal) {
+        Ok(plan) => plan,
+        Err(error) => {
+            eprintln!("planning failed: {error}");
+            std::process::exit(1);
+        }
+    };
+    for (index, step) in plan.steps.iter().enumerate() {
+        println!(
+            "step {}: {} [{}]",
+            index + 1,
+            step.action,
+            step.verification
+        );
+    }
+    // Loop wiring: budget + cancellation + registry dispatcher.
+    let mut dispatcher = tools::builtin_registry();
+    let mut budget = Budget::new(Limits::default());
+    let cancel = AtomicBool::new(false);
+    let report = agent_loop::run(&plan, &mut dispatcher, &mut budget, &cancel, false);
+    println!(
+        "loop stop={:?} iterations={} verified={}/{}",
+        report.stop,
+        report.iterations,
+        report.steps_verified,
+        plan.steps.len()
+    );
+    println!("{}", report.summary);
 }
