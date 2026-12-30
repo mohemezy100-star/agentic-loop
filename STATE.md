@@ -58,7 +58,6 @@
 
 ## Decisions
 - Explorer: workspace-only paths, read-only, numbered lines, diff viewer.
-- Secrets env-only, redacted.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
