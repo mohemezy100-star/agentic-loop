@@ -5,7 +5,8 @@
 //! ~70-line API skeleton the model can read cheaply. Line-based
 //! and conservative: declarations are kept verbatim, function
 //! bodies and tests are skipped, braces inside strings are a
-//! known limitation (named risk).
+//! known limitation (named risk). `src/index.rs` caches one
+//! skeleton per file and only re-extracts when the hash changes.
 
 use crate::budget::estimate_tokens;
 

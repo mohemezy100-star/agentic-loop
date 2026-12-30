@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-53 — `src/skeleton.rs`. Inputs: no index.rs; `docs/ARCH.md` + source, `STATE.md`, marker DONE 52 -> NEXT 53.
+54 — `src/index.rs`. Inputs verified: `src/skeleton.rs`, `src/tools/search.rs`, `STATE.md`, marker DONE 53 -> NEXT 54.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` `e240aa7`.
@@ -56,22 +56,23 @@
 - 50 headers + main `789ab15`.
 - 51 `src/prompt.rs` `dbd168a`.
 - 52 `src/examples.rs` `4dd4a5c`.
-- 53 `src/skeleton.rs` 150/300 lines, API skeleton target -80%, 130 tests pass.
+- 53 `src/skeleton.rs` `f2af2e5`.
+- 54 `src/index.rs` 200/340 lines, incremental index, 132 tests pass.
 
 ## Files changed
-- `src/skeleton.rs` (new), `src/lib.rs`
+- `src/index.rs` (new), `src/skeleton.rs`, `src/lib.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- Skeleton: structs/enums/traits/signatures/docs kept, bodies/tests dropped.
+- Index: content hash, symbols, crate edges, cached skeleton per file.
 - STATE budget 700 units, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 130/130 pass.
-- `cargo test skeleton` 2/2: representative files; 400 lines to <=90.
+- `cargo fmt --check` clean, full suite 132/132 pass.
+- `cargo test index` 2/2: 1 of 500 changed reindexes exactly 1.
 
 ## Known risks
 - ARCH stale; curl required.
 
 ## Next step
-54 — Next chained prompt (do not start until prompt 54 is given).
+55 — Next chained prompt (do not start until prompt 55 is given).
