@@ -167,3 +167,34 @@ fn redaction_all_families_absent() {
     assert_eq!(redact("password"), "password");
     assert_eq!(redact("password: "), "password: ");
 }
+
+#[cfg(unix)]
+#[test]
+fn symlink_writes_refused() {
+    use agentic_loop::host_cli::run;
+    let base = std::env::temp_dir().join(format!("agentic-sym951-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let ws = base.join("ws");
+    std::fs::create_dir_all(ws.join(".agentic")).expect("ws");
+    let outside = base.join("outside.txt");
+    std::fs::write(&outside, "ORIGINAL").expect("outside");
+    // memory symlink
+    std::os::unix::fs::symlink(&outside, ws.join(".agentic/memory.jsonl")).expect("link");
+    assert_eq!(run("memory-store", &ws, r#"{"text":"hello memory"}"#).0, 2);
+    // state JSON symlink
+    std::os::unix::fs::symlink(&outside, ws.join(".agentic/state.json")).expect("link2");
+    assert_eq!(run("state-write", &ws, r#"{"text":"S\nNext: x"}"#).0, 2);
+    std::fs::remove_file(ws.join(".agentic/state.json")).expect("rm");
+    // STATE.md.tmp symlink
+    std::os::unix::fs::symlink(&outside, ws.join("STATE.md.tmp")).expect("link3");
+    assert_eq!(run("state-write", &ws, r#"{"text":"S\nNext: x"}"#).0, 2);
+    assert_eq!(std::fs::read_to_string(&outside).expect("read"), "ORIGINAL");
+    // Escaping parent
+    let esc = base.join("esc");
+    std::fs::create_dir_all(&esc).expect("esc");
+    assert!(agentic_loop::safe_write::write_atomic(&ws, &esc.join("f.txt"), "x").is_err());
+    // Normal write
+    std::fs::remove_file(ws.join("STATE.md.tmp")).expect("rm2");
+    assert_eq!(run("state-write", &ws, r#"{"text":"S\nNext: x"}"#).0, 0);
+    let _ = std::fs::remove_dir_all(&base);
+}

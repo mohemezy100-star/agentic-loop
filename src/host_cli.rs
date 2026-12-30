@@ -107,15 +107,7 @@ fn render_state(state_text: &str) -> String {
     format!("# STATE\n\n{}\n", state_text.trim())
 }
 fn write_state_md(workspace: &Path, rendered: &str) -> Result<()> {
-    let root = workspace.canonicalize().map_err(Error::from)?;
-    let target = root.join("STATE.md");
-    if target.is_symlink() {
-        return Err(Error::Denied("STATE.md symlink refused".into()));
-    }
-    let tmp = root.join("STATE.md.tmp");
-    std::fs::write(&tmp, rendered).map_err(Error::from)?;
-    std::fs::rename(&tmp, &target).map_err(Error::from)?;
-    Ok(())
+    crate::safe_write::write_atomic(workspace, &workspace.join("STATE.md"), rendered)
 }
 fn fingerprint(goal: &str, input: &Value) -> String {
     let steps = input

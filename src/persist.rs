@@ -144,9 +144,10 @@ impl Store {
         if body.len() > MAX_STATE_BYTES {
             return Err(Error::Blocked("persist oversized".into()));
         }
-        let tmp = self.dir.join("state.json.tmp");
-        std::fs::write(&tmp, body).map_err(Error::from)?;
-        std::fs::rename(&tmp, self.file()).map_err(Error::from)?;
-        Ok(())
+        let root = self
+            .dir
+            .parent()
+            .ok_or_else(|| Error::Denied("persist parent".into()))?;
+        crate::safe_write::write_atomic(root, &self.file(), &body)
     }
 }

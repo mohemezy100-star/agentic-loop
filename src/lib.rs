@@ -18,5 +18,6 @@ pub mod persist;
 pub mod prompt;
 pub mod rag;
 pub mod redact;
+pub mod safe_write;
 pub mod skeleton;
 pub mod tool_output;

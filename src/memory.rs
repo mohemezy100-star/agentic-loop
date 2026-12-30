@@ -7,8 +7,6 @@
 //! is refused outright. Recall returns at most 8 items within a
 //! 1200-token budget.
 
-use std::fs::OpenOptions;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -63,14 +61,12 @@ impl Memory {
             tags: tags.iter().map(|t| t.to_ascii_lowercase()).collect(),
             text: normalized,
         };
-        if let Some(parent) = self.path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let mut file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.path)?;
-        writeln!(file, "{}", to_line(&record)?)?;
+        let workspace = self
+            .path
+            .parent()
+            .and_then(Path::parent)
+            .unwrap_or(Path::new("."));
+        crate::safe_write::append_checked(workspace, &self.path, &to_line(&record)?)?;
         Ok(true)
     }
 
