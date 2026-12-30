@@ -149,8 +149,21 @@ fn tool_schema(command: &str) -> Value {
                 ("steps", "array"),
                 ("verdict", "string"),
                 ("evidence", "string"),
+                ("command", "string"),
+                ("exit_code", "number"),
+                ("output_sha256", "string"),
+                ("reason", "string"),
+                ("git_head", "string"),
             ],
-            &["goal", "steps", "verdict", "evidence"],
+            &[
+                "goal",
+                "steps",
+                "verdict",
+                "evidence",
+                "command",
+                "exit_code",
+                "output_sha256",
+            ],
         ),
         "handoff" => schema(
             vec![

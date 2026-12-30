@@ -355,18 +355,47 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
             let goal = req_str(input, "goal")?;
             let verdict = req_str(input, "verdict")?;
             let evidence = input.get("evidence").and_then(Value::as_str).unwrap_or("");
-            if goal.trim().is_empty()
-                || !matches!(verdict, "pass" | "fail" | "blocked")
-                || evidence.trim().is_empty()
+            let command = input.get("command").and_then(Value::as_str).unwrap_or("");
+            let exit_code = match input.get("exit_code") {
+                Some(Value::Number(n)) => Some(*n as i64),
+                _ => None,
+            };
+            let output_sha = input
+                .get("output_sha256")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let reason = input.get("reason").and_then(Value::as_str).unwrap_or("");
+            let structured_ok = !command.trim().is_empty()
+                && exit_code.is_some()
+                && output_sha.len() == 64
+                && output_sha.chars().all(|c| c.is_ascii_hexdigit());
+            let verdict_ok = match verdict {
+                "pass" => exit_code == Some(0),
+                "fail" => matches!(exit_code, Some(code) if code != 0),
+                "blocked" => !reason.trim().is_empty(),
+                _ => false,
+            };
+            if goal.trim().is_empty() || evidence.trim().is_empty() || !structured_ok || !verdict_ok
             {
                 return Err(Error::Invalid(
-                    "gate needs goal, verdict pass/fail/blocked, evidence".into(),
+                    "gate needs structured asserted_by_host evidence: command, exit_code matching verdict, output_sha256, evidence; blocked needs reason"
+                        .into(),
                 ));
             }
             let store = crate::persist::Store::open(workspace, ".agentic")?;
             let mut snap = store.load().unwrap_or_default();
             snap.gate_verdict = verdict.to_string();
-            snap.gate_evidence = redact(evidence).chars().take(500).collect();
+            snap.gate_evidence = redact(&format!(
+                "asserted_by_host command={} exit_code={} output_sha256={} git_head={} summary={}",
+                command,
+                exit_code.unwrap_or(-1),
+                output_sha,
+                input.get("git_head").and_then(Value::as_str).unwrap_or(""),
+                evidence
+            ))
+            .chars()
+            .take(500)
+            .collect();
             snap.gate_unix = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|d| d.as_secs())
@@ -378,6 +407,7 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
                 ("goal", text(goal)),
                 ("verdict", text(verdict)),
                 ("evidence", text(evidence)),
+                ("record", text("asserted_by_host")),
             ]))
         }
         "handoff" => {
@@ -431,6 +461,7 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
                 ("command", text("handoff")),
                 ("goal", text(goal)),
                 ("marker", text(&format!("DONE -> NEXT {next}"))),
+                ("record", text("asserted_by_host")),
                 ("next", text(next)),
             ]))
         }
@@ -452,7 +483,17 @@ fn allowed_fields(command: &str) -> Option<&'static [&'static str]> {
         "state" => &[],
         "tool-output" | "state-write" => &["text"],
         "plan" => &["goal", "steps"],
-        "gate" => &["goal", "steps", "verdict", "evidence"],
+        "gate" => &[
+            "goal",
+            "steps",
+            "verdict",
+            "evidence",
+            "command",
+            "exit_code",
+            "output_sha256",
+            "reason",
+            "git_head",
+        ],
         "handoff" => &["goal", "steps", "verdict", "next"],
         _ => return None,
     })
@@ -469,7 +510,7 @@ fn validate(command: &str, input: &Value) -> Result<()> {
             return Err(Error::Invalid(format!("unknown field: {name}")));
         }
         let ok = match name.as_str() {
-            "budget_tokens" => matches!(value, Value::Number(n) if *n >= 0.0),
+            "budget_tokens" | "exit_code" => matches!(value, Value::Number(n) if *n >= 0.0),
             "items" | "files" | "paths" | "tags" | "steps" => {
                 matches!(value, Value::Array(_))
             }

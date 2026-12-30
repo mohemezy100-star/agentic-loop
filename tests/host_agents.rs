@@ -98,7 +98,7 @@ fn plan_gate_handoff_enforcement() {
         run(
             "gate",
             &dir,
-            r#"{"goal":"g","verdict":"pass","evidence":"62 passed"}"#
+            r#"{"goal":"g","verdict":"pass","evidence":"62 passed","command":"cargo test","exit_code":0,"output_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#
         )
         .0,
         0
@@ -170,7 +170,20 @@ fn schema_contract_all_14_tools() {
         ("agentic_tool_output", &["text"]),
         ("agentic_state_write", &["text"]),
         ("agentic_plan", &["goal", "steps"]),
-        ("agentic_gate", &["evidence", "goal", "steps", "verdict"]),
+        (
+            "agentic_gate",
+            &[
+                "command",
+                "evidence",
+                "exit_code",
+                "git_head",
+                "goal",
+                "output_sha256",
+                "reason",
+                "steps",
+                "verdict",
+            ],
+        ),
         ("agentic_handoff", &["goal", "next", "steps", "verdict"]),
         ("agentic_state_read", &[]),
     ];
@@ -221,11 +234,11 @@ fn schema_contract_all_14_tools() {
         ),
         (
             "agentic_gate",
-            r#"{"goal":"g","verdict":"pass","evidence":"e"}"#,
+            r#"{"goal":"g","steps":[],"verdict":"pass","evidence":"e","command":"cargo test","exit_code":0,"output_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#,
         ),
         (
             "agentic_handoff",
-            r#"{"goal":"g","verdict":"pass","next":"94.2"}"#,
+            r#"{"goal":"g","steps":[],"verdict":"pass","next":"94.2"}"#,
         ),
         ("agentic_state_read", "{}"),
     ];
@@ -251,13 +264,14 @@ fn recorded_gate_enforcement() {
     // No gate recorded.
     assert_eq!(run("handoff", &dir, &handoff).0, 2);
     // Failed gate recorded.
-    let gate_fail =
-        format!(r#"{{"goal":"g","steps":{steps},"verdict":"fail","evidence":"1 failed"}}"#);
+    let gate_fail = format!(
+        r#"{{"goal":"g","steps":{steps},"verdict":"fail","evidence":"1 failed","command":"cargo test","exit_code":1,"output_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}"#
+    );
     assert_eq!(run("gate", &dir, &gate_fail).0, 0);
     assert_eq!(run("handoff", &dir, &handoff).0, 2);
     // Recorded pass, unchanged.
     let gate_pass = format!(
-        r#"{{"goal":"g","steps":{steps},"verdict":"pass","evidence":"ok password=FAKEEXAMPLE123"}}"#
+        r#"{{"goal":"g","steps":{steps},"verdict":"pass","evidence":"ok password=FAKEEXAMPLE123","command":"cargo test","exit_code":0,"output_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}"#
     );
     assert_eq!(run("gate", &dir, &gate_pass).0, 0);
     let (code, out) = run("handoff", &dir, &handoff);
@@ -306,4 +320,32 @@ fn bounded_framing_cases() {
     // EOF without newline, and empty EOF.
     assert!(matches!(read_frame(&mut "partial".as_bytes()), Frame::Line(l) if l == "partial"));
     assert!(matches!(read_frame(&mut "".as_bytes()), Frame::Eof));
+}
+
+#[test]
+fn structured_gate_evidence() {
+    use agentic_loop::host_cli::run;
+    let dir = std::env::temp_dir().join(format!("agentic-gate954-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("dir");
+    let sha = "a".repeat(64);
+    let gate = |verdict: &str, exit: u32, extra: &str| {
+        format!(
+            r#"{{"goal":"g","steps":[],"verdict":"{verdict}","evidence":"e","command":"cargo test","exit_code":{exit},"output_sha256":"{sha}"{extra}}}"#
+        )
+    };
+    assert_eq!(run("gate", &dir, &gate("pass", 1, "")).0, 2);
+    let (code, out) = run("gate", &dir, &gate("pass", 0, ""));
+    assert_eq!(code, 0);
+    assert!(
+        out.contains("asserted_by_host") && !out.contains("verified"),
+        "{out}"
+    );
+    assert_eq!(run("gate", &dir, &gate("fail", 1, "")).0, 0);
+    assert_eq!(run("gate", &dir, &gate("blocked", 1, "")).0, 2);
+    assert_eq!(
+        run("gate", &dir, &gate("blocked", 1, r#","reason":"no host""#)).0,
+        0
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
