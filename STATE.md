@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-32 — `src/tools/read.rs`. Inputs verified: `src/tools/mod.rs`, `STATE.md`, marker DONE 31 -> NEXT 32.
+33 — `src/tools/write.rs`. Inputs verified: `src/tools/read.rs`, `STATE.md`, marker DONE 32 -> NEXT 33.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -35,15 +35,16 @@
 - 29 `src/retry.rs` pushed `75eddf4`.
 - 30 `src/providers/mock.rs` pushed `1da2e97`.
 - 31 `src/tools/mod.rs` pushed `0701c7c`.
-- 32 `src/tools/read.rs` 152/220 lines, bounded workspace reads, 92 tests pass.
+- 32 `src/tools/read.rs` pushed `bbb5b8c`.
+- 33 `src/tools/write.rs` 258/340 lines, atomic write/patch/backup/diff, 95 tests pass.
 
 ## Files changed
-- `src/tools/read.rs` (new), `src/tools/mod.rs` (registers `read`, builtin uses it)
+- `src/tools/write.rs` (new), `src/tools/mod.rs` (registers `write`), `src/tools/read.rs` (shared `resolve`)
 - `STATE.md` (updated)
 
 ## Decisions
-- Read: canonical workspace confinement (traversal+symlink escape denied), binary/>1MB refused, numbered ranges.
-- Tools: typed schemas+risk, strict validation.
+- Write: atomic temp+rename, .bak backup, exact-1 patch (0/many fail byte-identical), unified diff.
+- Read: canonical confinement, binary/>1MB refused.
 - Retry/SSE/router: auth never retried; 256KB events; cheapest vs strongest.
 - Tool output cap 120 lines; compress verbatim/fact-scored; context priority rules>state>code>recent>old.
 - Budget chars/4, 90% summary-only, 100% hard stop; types private fields.
@@ -52,12 +53,12 @@
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 92/92 pass.
-- `cargo test read` 3/3 new: allowed range, ../ and symlink escape denied, binary/oversize refused.
+- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 95/95 pass.
+- `cargo test write` 3/3 new: atomic+backup+diff, failed patches byte-identical, escape rejected.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-33 — Next chained prompt (do not start until prompt 33 is given).
+34 — Next chained prompt (do not start until prompt 34 is given).

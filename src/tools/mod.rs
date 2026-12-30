@@ -12,6 +12,7 @@ use crate::planner::Risk;
 use crate::types::{ToolCall, ToolResult};
 
 pub mod read;
+pub mod write;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -193,6 +194,8 @@ fn kind_name(kind: Kind) -> &'static str {
 pub fn builtin_registry() -> Registry {
     let mut registry = Registry::new();
     registry.register(read::spec());
+    registry.register(write::write_spec());
+    registry.register(write::patch_spec());
     registry
 }
 
@@ -235,7 +238,10 @@ mod tests {
             let result = registry.dispatch(&missing);
             assert!(matches!(result, Ok(ref r) if !r.ok()));
         }
-        assert_eq!(registry.names(), vec!["read_file"]);
-        assert_eq!(registry.schemas().len(), 1);
+        assert_eq!(
+            registry.names(),
+            vec!["read_file", "write_file", "patch_file"]
+        );
+        assert_eq!(registry.schemas().len(), 3);
     }
 }

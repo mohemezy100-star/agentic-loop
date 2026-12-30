@@ -25,17 +25,7 @@ pub fn read_range(
     start_line: usize,
     max_lines: usize,
 ) -> Result<String> {
-    check_path(path)?;
-    let root = workspace.canonicalize().map_err(Error::from)?;
-    let candidate: PathBuf = root.join(path);
-    // Canonicalize resolves symlinks; escape is checked on the
-    // resolved path, so a symlink out of the workspace fails here.
-    let resolved = candidate
-        .canonicalize()
-        .map_err(|_| Error::Invalid(format!("file not found: {path}")))?;
-    if !resolved.starts_with(&root) {
-        return Err(Error::Denied(format!("path escapes the workspace: {path}")));
-    }
+    let resolved = resolve(workspace, path)?;
     let metadata = std::fs::metadata(&resolved).map_err(Error::from)?;
     if !metadata.is_file() {
         return Err(Error::Invalid(format!("not a file: {path}")));
@@ -59,6 +49,21 @@ pub fn read_range(
         }
     }
     Ok(out)
+}
+
+/// Resolve a workspace-relative path, rejecting traversal and
+/// symlink escapes. Shared by the read and write tools.
+pub fn resolve(workspace: &Path, path: &str) -> Result<PathBuf> {
+    check_path(path)?;
+    let root = workspace.canonicalize().map_err(Error::from)?;
+    let candidate: PathBuf = root.join(path);
+    let resolved = candidate
+        .canonicalize()
+        .map_err(|_| Error::Invalid(format!("file not found: {path}")))?;
+    if !resolved.starts_with(&root) {
+        return Err(Error::Denied(format!("path escapes the workspace: {path}")));
+    }
+    Ok(resolved)
 }
 
 fn handler(args: &Value) -> Result<String> {
