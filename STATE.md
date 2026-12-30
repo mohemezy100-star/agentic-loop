@@ -68,7 +68,7 @@
 - `cargo run serve` local; GET /health 200 {status:ok} verified.
 
 ## Known risks
-- ARCH docs stale (settings.rs, new modules). Requires system curl.
+- ARCH docs stale. Requires system curl.
 
 ## Next step
 51 — Next chained prompt (do not start until prompt 51 is given).
