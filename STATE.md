@@ -9,15 +9,11 @@ sync, 90 clean clone release, 91 adversarial retest, 92 final audit.
 Next: 84 — persistence.
 
 ## Host Track
-Done: H01 host-agents layer definition abf87f8.
-Files: docs/HOST_AGENTS.md (169 lines), docs/LEDGER.md, STATE.md.
-Decisions: host provides model+execution; layer provides STATE,
-gates, compression; tiers A file+terminal+MCP, B file+terminal,
-C chat/API text only; tracks never renumber each other.
-Gate: 81-83 preserved, Main Next 84 unchanged, no renumbering,
-no core host workflow requires providers/server/dashboard/auth/
-API keys, cargo check exit 0.
-Next: H02.
+Done: H01 host-agents layer abf87f8; H02 canonical AGENTS + thin adapters 5751844.
+Files: AGENTS.md (131 lines), CLAUDE.md, GEMINI.md, .github/muse-instructions.md, .cursor/rules/agentic-loop.mdc, agent/SYSTEM.md, STATE.md.
+Decisions: AGENTS.md is the only rule source; adapters are pointers + host invocation only; host provides model+execution.
+Gate: canonical rules once, adapter overlap with AGENTS = 0 lines, every adapter points to AGENTS.md+STATE.md, cargo check exit 0.
+Next: H03.
 
 ## Risks
 Vendor smoke unrun; DNS rebinding until 85; ARCH sync until 89;
