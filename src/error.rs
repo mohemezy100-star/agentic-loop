@@ -88,18 +88,6 @@ impl From<std::io::Error> for Error {
     }
 }
 
-impl From<crate::config::ConfigError> for Error {
-    fn from(error: crate::config::ConfigError) -> Error {
-        match error {
-            crate::config::ConfigError::MissingKey(name) => Error::MissingKey(name),
-            crate::config::ConfigError::EmptyKey(name) => Error::EmptyKey(name),
-            crate::config::ConfigError::InvalidKey(name) => {
-                Error::Invalid(format!("secret in {name} contains control characters"))
-            }
-        }
-    }
-}
-
 /// Remove secret-looking values (`key=value`, `Bearer <token>`, known
 /// token prefixes). Over-redacting is acceptable; leaking is not.
 pub fn redact(text: &str) -> String {
@@ -144,6 +132,16 @@ fn redact_token(token: &str) -> String {
     token.to_string()
 }
 
+/// Stable FNV-1a hash for content identity (not security).
+pub fn action_hash(text: &str) -> u64 {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for byte in text.bytes() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -170,10 +168,10 @@ mod tests {
 
     #[test]
     fn missing_key_names_variable_without_value() {
-        let error: Error = crate::config::ConfigError::MissingKey("DEEPSEEK_API_KEY".into()).into();
+        let error = Error::MissingKey("EXAMPLE".into());
         assert_eq!(
             error.to_string(),
-            "missing required environment variable: DEEPSEEK_API_KEY"
+            "missing required environment variable: EXAMPLE"
         );
     }
 

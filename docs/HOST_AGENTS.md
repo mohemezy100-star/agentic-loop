@@ -183,7 +183,7 @@ Build once: `cargo build --release`. Then install per host:
   system entry; it points to `AGENTS.md` + `STATE.md`.
 - Qoder: `agentic-loop install <project> --agents qoder`.
 - Generic MCP host: `agentic-loop install <project> --agents
-  generic`, or launch `./target/release/agentic-loop mcp` directly
+  generic`, or launch `./target/release/agentic-loop` directly
   (see `agent/configs/generic-mcp.json`).
 - Verify any install: `agentic-loop doctor <project>`.
 

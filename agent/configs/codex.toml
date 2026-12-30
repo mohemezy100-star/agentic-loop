@@ -3,4 +3,4 @@
 # Rules: ../AGENTS.md (canonical). State: ../STATE.md. No secrets.
 [mcp_servers.agentic-loop]
 command = "./target/release/agentic-loop"
-args = ["mcp"]
+args = []

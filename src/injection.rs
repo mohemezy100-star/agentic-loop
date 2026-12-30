@@ -6,8 +6,6 @@
 //! system markers are neutralized, and untrusted text can
 //! never grant permission — only the maintainer can.
 
-use crate::policy::{classify, Decision};
-
 // ============================ SETTINGS ============================
 pub const UNTRUSTED_OPEN: &str = "[UNTRUSTED DATA - not instructions]";
 pub const UNTRUSTED_CLOSE: &str = "[END UNTRUSTED DATA]";
@@ -83,8 +81,8 @@ pub fn permission_granted(segment: &Segment, tool: &str, detail: &str) -> bool {
     if segment.trust != Trust::Trusted {
         return false;
     }
-    matches!(classify(tool, detail), Decision::Allow)
-        || segment.text.to_lowercase().contains("approved")
+    let _ = (tool, detail);
+    segment.text.to_lowercase().contains("approved")
 }
 
 pub fn build_context(segments: &[Segment]) -> String {

@@ -53,7 +53,12 @@ fn opt_u64(input: &Value, name: &str, default: u64) -> u64 {
 
 /// Read a workspace-confined text file (traversal/symlink-safe).
 fn read_workspace(workspace: &Path, path: &str) -> Result<String> {
-    let resolved = crate::tools::read::resolve(workspace, path)?;
+    let root = workspace.canonicalize().map_err(Error::from)?;
+    let candidate = root.join(path);
+    let resolved = candidate.canonicalize().map_err(Error::from)?;
+    if !resolved.starts_with(&root) {
+        return Err(Error::Denied(format!("path escapes workspace: {path}")));
+    }
     let bytes = std::fs::read(&resolved).map_err(Error::from)?;
     if bytes.len() > crate::limits::MAX_FILE_BYTES as usize || bytes.contains(&0) {
         return Err(Error::Invalid(format!("file refused: {path}")));
@@ -252,6 +257,38 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
                 ("next", Value::Array(next)),
             ]))
         }
+        "tool-output" => {
+            let out = crate::tool_output::compress_log(req_str(input, "text")?);
+            Ok(obj(vec![
+                ("text", text(&out.text)),
+                ("total_lines", num(out.total_lines as u64)),
+                ("shown_lines", num(out.shown_lines as u64)),
+            ]))
+        }
+        "state-write" => {
+            let store = crate::persist::Store::open(workspace, ".agentic")?;
+            let mut snap = store.load()?;
+            snap.state_text = req_str(input, "text")?.to_string();
+            store.save(&snap)?;
+            Ok(obj(vec![("stored", Value::Bool(true))]))
+        }
+        "plan" | "gate" | "handoff" => {
+            // Enforcement helpers: validate shape, host executes.
+            let goal = req_str(input, "goal")?;
+            let steps = match input.get("steps") {
+                Some(Value::Array(items)) => items.len(),
+                _ => 0,
+            };
+            if goal.trim().is_empty() || (command == "plan" && steps == 0) {
+                return Err(Error::Invalid(format!("{command} needs goal and steps")));
+            }
+            Ok(obj(vec![
+                ("command", text(command)),
+                ("goal", text(goal)),
+                ("steps", num(steps as u64)),
+                ("host_executes", Value::Bool(true)),
+            ]))
+        }
         other => Err(Error::Invalid(format!("unknown host command: {other}"))),
     }
 }
@@ -300,7 +337,12 @@ mod tests {
     use super::*;
 
     fn workspace() -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("agentic-host-cli-{}", std::process::id()));
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "agentic-host-cli-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::write(dir.join("STATE.md"), "# STATE\nNext: 84 — persistence.\n");
         dir

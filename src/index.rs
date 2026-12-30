@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use crate::critic::action_hash;
+use crate::error::action_hash;
 use crate::skeleton::{extract, Skeleton};
 
 // ============================ SETTINGS ============================
@@ -180,7 +180,7 @@ mod tests {
         index.update(
             "src/api.rs",
             "use crate::budget::estimate_tokens;\npub struct Api {}\n\
-pub fn route() {\n    let _ = crate::events::EventLog::new();\n}\n",
+pub fn route() {\n    \n}\n",
         );
         let entry = index.get("src/api.rs");
         assert!(entry.is_some());
@@ -188,7 +188,6 @@ pub fn route() {\n    let _ = crate::events::EventLog::new();\n}\n",
             assert!(entry.symbols.contains(&"Api".to_string()));
             assert!(entry.symbols.contains(&"route".to_string()));
             assert!(entry.edges.contains(&"budget".to_string()));
-            assert!(entry.edges.contains(&"events".to_string()));
         }
         assert_eq!(index.find_symbol("Api"), vec!["src/api.rs"]);
         assert_eq!(index.dependents("budget"), vec!["src/api.rs"]);

@@ -7,7 +7,7 @@ No secrets belong in these files; the MCP server needs no API key.
 Every example launches the same command from the project root:
 
 ```text
-./target/release/agentic-loop mcp
+./target/release/agentic-loop
 ```
 
 Build it first with `cargo build --release`. Canonical rules live

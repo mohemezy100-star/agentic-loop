@@ -32,7 +32,7 @@ fn obj(fields: Vec<(&str, Value)>) -> Value {
 }
 
 /// MCP tool name -> host_cli command. One table, no duplicated logic.
-const TOOLS: [(&str, &str, &str); 9] = [
+const TOOLS: [(&str, &str, &str); 14] = [
     (
         "agentic_compress",
         "compress",
@@ -57,6 +57,15 @@ const TOOLS: [(&str, &str, &str); 9] = [
         "memory-recall",
         "Recall memory records",
     ),
+    ("agentic_tool_output", "tool-output", "Compress tool output"),
+    (
+        "agentic_state_write",
+        "state-write",
+        "Write compressed state",
+    ),
+    ("agentic_plan", "plan", "Validate a host plan"),
+    ("agentic_gate", "gate", "Validate a host gate"),
+    ("agentic_handoff", "handoff", "Validate a host handoff"),
     (
         "agentic_state_read",
         "state",
@@ -191,6 +200,33 @@ fn call_tool(workspace: &Path, params: &Value) -> Result<Value, String> {
 
 /// Handle one newline JSON-RPC message. Notifications (no id)
 /// return `None`: stdout stays protocol-only.
+pub fn terminal_refusal(stdin_tty: bool, stdout_tty: bool) -> Option<&'static str> {
+    if stdin_tty || stdout_tty {
+        Some("agentic-loop works only inside an MCP host agent; launch it from your host, not standalone.")
+    } else {
+        None
+    }
+}
+#[derive(Default)]
+pub struct Session {
+    pub initialized: bool,
+}
+pub fn handle_line_session(line: &str, workspace: &Path, session: &mut Session) -> Option<String> {
+    let method = json::parse(line)
+        .ok()
+        .and_then(|v| v.get("method").and_then(Value::as_str).map(str::to_string))
+        .unwrap_or_default();
+    if method == "initialize" {
+        session.initialized = true;
+    } else if !session.initialized && method != "notifications/initialized" {
+        let id = json::parse(line)
+            .ok()
+            .and_then(|v| v.get("id").cloned())
+            .unwrap_or(Value::Null);
+        return Some(error(id, -32002, "initialize required before tools"));
+    }
+    handle_line(line, workspace)
+}
 pub fn handle_line(line: &str, workspace: &Path) -> Option<String> {
     let request = match json::parse(line) {
         Ok(request) => request,
@@ -251,6 +287,7 @@ pub fn run_stdio(workspace: &Path) -> i32 {
     eprintln!("{SERVER_NAME} mcp server on stdio");
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout();
+    let mut session = Session::default();
     for line in stdin.lock().lines() {
         let line = match line {
             Ok(line) => line,
@@ -259,7 +296,7 @@ pub fn run_stdio(workspace: &Path) -> i32 {
         if line.trim().is_empty() {
             continue;
         }
-        if let Some(response) = handle_line(&line, workspace) {
+        if let Some(response) = handle_line_session(&line, workspace, &mut session) {
             if writeln!(stdout, "{response}").is_err() || stdout.flush().is_err() {
                 return 1;
             }

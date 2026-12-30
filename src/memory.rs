@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::budget::estimate_tokens;
-use crate::critic::action_hash;
+use crate::error::action_hash;
 use crate::error::{Error, Result};
 use crate::json::{parse, stringify, Value};
 use crate::redact::redact;

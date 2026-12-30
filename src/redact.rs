@@ -53,7 +53,6 @@ pub fn contains_secret(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::log::Event;
     use crate::memory::Memory;
     use crate::prompt::PromptSpec;
 
@@ -70,11 +69,6 @@ mod tests {
 
     #[test]
     fn redact_across_logs_memory_prompts_api() {
-        // Logs.
-        let line = Event::new(1, 1, "tool", 0, 0, true)
-            .msg("Authorization: Bearer abc123token")
-            .format();
-        assert!(!line.contains("abc123token"));
         // Memory refuses secret-bearing text.
         let dir = std::env::temp_dir().join("agentic-redact-test");
         let _ = std::fs::create_dir_all(&dir);
