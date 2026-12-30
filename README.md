@@ -65,6 +65,6 @@ Architecture: [docs/ARCH.md](docs/ARCH.md). Audit:
 Host-only by design; no standalone operation. Token counts are
 estimates. Bench is library/test code on synthetic seeded
 repetitive fixtures, not an operational subcommand and not
-expected real-world savings. Publish blocked by license.
+expected real-world savings. Publish BLOCKED only by owner tag/publish authorization.
 
 License: MIT (see LICENSE). Publish BLOCKED only by owner tag/publish authorization.

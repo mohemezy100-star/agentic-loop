@@ -24,4 +24,4 @@ Record: host name, host version, binary version (`--version`),
 initialize result, tools/list count (must be 14), one
 agentic_state_read call, one agentic_gate call (asserted_by_host).
 Mark VERIFIED only with that direct session evidence attached.
-CI: not verified until an Actions run link/ID exists.
+CI verified: run 52834811781 (https://github.com/mohemezy100-star/agentic-loop/actions/runs/52834811781) at 752576c — Ubuntu, Windows, macOS success.
