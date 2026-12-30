@@ -39,6 +39,22 @@ pub fn validate_url(url: &str) -> Result<String> {
         }
     }
     let lower = host.to_ascii_lowercase();
+    let lower = lower.trim_end_matches('.').to_string();
+    // Ambiguous numeric spellings (2130706433, 0x7f000001,
+    // 0177.0.0.1, 127.1) fail closed: resolvers disagree.
+    let numericish = !lower.is_empty()
+        && lower
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == '.' || c == 'x' || ('a'..='f').contains(&c))
+        && lower
+            .chars()
+            .next()
+            .map(|c| c.is_ascii_digit())
+            .unwrap_or(false)
+        && lower.parse::<IpAddr>().is_err();
+    if numericish {
+        return Err(Error::Denied(format!("ambiguous host rejected: {host}")));
+    }
     if lower.is_empty()
         || lower == "localhost"
         || BLOCKED_SUFFIXES.iter().any(|s| lower.ends_with(s))
@@ -68,6 +84,9 @@ pub fn is_public_ip(ip: IpAddr) -> bool {
                 || (v4.octets()[0] == 198 && (18..20).contains(&v4.octets()[1])))
         }
         IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return is_public_ip(IpAddr::V4(v4));
+            }
             !(v6.is_loopback()
                 || v6.is_multicast()
                 || v6.is_unspecified()
@@ -94,6 +113,25 @@ pub fn check_resolved(host: &str) -> Result<()> {
     Ok(())
 }
 
+/// Validate a redirect target before following it. Relative
+/// targets stay on the (already validated) origin; absolute and
+/// protocol-relative targets are re-validated from scratch, so a
+/// public URL redirecting to localhost is blocked.
+pub fn check_redirect(from: &str, location: &str) -> Result<String> {
+    validate_url(from)?;
+    if let Some(rest) = location.strip_prefix("//") {
+        let target = format!("https://{rest}");
+        validate_url(&target)?;
+        return Ok(target);
+    }
+    if location.starts_with('/') {
+        let host = validate_url(from)?;
+        return Ok(format!("https://{host}{location}"));
+    }
+    validate_url(location)?;
+    Ok(location.to_string())
+}
+
 pub fn fetch(url: &str) -> Result<String> {
     let host = validate_url(url)?;
     check_resolved(&host)?;
@@ -103,6 +141,14 @@ pub fn fetch(url: &str) -> Result<String> {
         headers: vec![("Accept".into(), "text/html,text/plain".into())],
         body: None,
     })?;
+    // Redirects are never followed blindly: the client exposes no
+    // Location header, so a 3xx fails closed instead of guessing.
+    if (300..400).contains(&response.status) {
+        return Err(Error::Blocked(format!(
+            "redirect not followed (status {})",
+            response.status
+        )));
+    }
     if response.body.len() > MAX_RESPONSE_BYTES {
         return Err(Error::Blocked("response over 2 MB refused".into()));
     }

@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-65 — injection tests. Inputs: traversal, runners, `STATE.md`, DONE 64 -> NEXT 65.
+66 — SSRF tests. Inputs: injection tests, web, `STATE.md`, DONE 65 -> NEXT 66.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` `e240aa7`.
@@ -68,21 +68,22 @@
 - 62 `src/injection.rs` `53a3c8b`.
 - 63 `src/redact.rs` `d437098`.
 - 64 `tests/traversal.rs` `70d8f12`.
-- 65 `tests/command_injection.rs` 81/280 lines, flag fix, 155 tests pass.
+- 65 `tests/command_injection.rs` `78ea727`.
+- 66 `tests/ssrf.rs` + web fixes, 158 tests pass.
 
 ## Files changed
-- `tests/command_injection.rs` (new), `src/tools/run.rs`
+- `tests/ssrf.rs` (new), `src/tools/web.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- Injection: operators inert; dangerous flag prefixes denied.
+- SSRF: redirects re-validated; ambiguous hosts fail closed.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 148+7 pass.
-- `cargo test command_injection` 3/3, no destructive execution.
+- `cargo fmt --check` clean, full suite 148+10 pass.
+- `cargo test ssrf` 3/3; public-to-private redirect blocked.
 
 ## Known risks
 - ARCH stale.
 
 ## Next step
-66 — Next chained prompt (do not start until prompt 66 is given).
+67 — Next chained prompt (do not start until prompt 67 is given).
