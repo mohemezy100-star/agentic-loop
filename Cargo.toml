@@ -2,7 +2,7 @@
 name = "agentic-loop"
 version = "0.3.0"
 edition = "2021"
-description = "Full-stack agentic AI system in Rust above Codex, DeepSeek, Claude Code, Qoder, and other CLI agents"
+description = "Host-only MCP compression, state, and gate layer for coding agents"
 license = "MIT"
 default-run = "agentic-loop"
 

@@ -27,3 +27,20 @@ fn docs_agree_host_only_030() {
     }
     assert!(include_str!("../Cargo.toml").contains("version = \"0.3.0\""));
 }
+
+#[test]
+fn metadata_and_state_are_current() {
+    let cargo = include_str!("../Cargo.toml");
+    assert!(cargo.contains("Host-only MCP compression"));
+    assert!(!cargo.contains("Full-stack"));
+    let state = include_str!("../STATE.md");
+    assert!(state.split_whitespace().count() <= 200);
+    assert_eq!(
+        state
+            .matches("agentic-loop-0.3.0-linux-x86_64.tar.gz")
+            .count(),
+        1
+    );
+    assert!(state.contains("Done through 99"));
+    assert!(state.contains("Next: 100 license"));
+}
