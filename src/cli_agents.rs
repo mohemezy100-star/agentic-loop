@@ -67,18 +67,35 @@ pub fn discover_in(path_var: &OsString, configured: &[&str]) -> Vec<AgentInfo> {
 fn probe(name: &str, binary: &str, path_var: &OsString) -> AgentInfo {
     // A configured name with a slash is a path, not a PATH lookup;
     // still only stat it, never execute it.
-    let found = if binary.contains('/') {
+    // No hardcoded slash or exe assumption: both separators mean
+    // a path; Windows also tries PATHEXT-style extensions.
+    let found = if binary.contains('/') || binary.contains('\\') {
         let path = PathBuf::from(binary);
         is_executable(&path).then_some(path)
     } else {
         env::split_paths(path_var)
-            .map(|dir| dir.join(binary))
+            .flat_map(|dir| candidates(&dir, binary))
             .find(|candidate| is_executable(candidate))
     };
     AgentInfo {
         name: name.to_string(),
         available: found.is_some(),
         path: found,
+    }
+}
+
+fn candidates(dir: &Path, binary: &str) -> Vec<PathBuf> {
+    #[cfg(windows)]
+    {
+        let mut names = vec![dir.join(binary)];
+        for ext in ["exe", "cmd", "bat"] {
+            names.push(dir.join(format!("{binary}.{ext}")));
+        }
+        names
+    }
+    #[cfg(not(windows))]
+    {
+        vec![dir.join(binary)]
     }
 }
 

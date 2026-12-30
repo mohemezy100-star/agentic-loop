@@ -195,10 +195,13 @@ fn check_kind(field: &Field, value: &Value) -> Result<()> {
 
 /// Relative paths only; shell metacharacters are never valid here.
 pub fn check_path(path: &str) -> Result<()> {
+    // Spaces and non-ASCII (e.g. Arabic) names are valid paths.
     let bad = path.is_empty()
         || path.starts_with('/')
-        || path.split('/').any(|part| part == "..")
-        || path.chars().any(|c| ";|&$`<>\\\"' \n\r\t".contains(c));
+        || path.starts_with('\\')
+        || path.chars().nth(1) == Some(':')
+        || path.split(['/', '\\']).any(|part| part == "..")
+        || path.chars().any(|c| ";|&$`<>\"'\n\r\t".contains(c));
     if bad {
         return Err(Error::Invalid(format!("unsafe path: {path}")));
     }
@@ -259,6 +262,8 @@ mod tests {
         assert!(check_path("a.txt; rm -rf /").is_err());
         assert!(check_path("../secret").is_err());
         assert!(check_path("/etc/passwd").is_err());
+        assert!(check_path("my docs/ملف عربي.txt").is_ok());
+        assert!(check_path("..\\secret.txt").is_err());
         let mut registry = builtin_registry();
         let missing = call("read_file", "{}");
         assert!(missing.is_ok());

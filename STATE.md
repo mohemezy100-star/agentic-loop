@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-75 — quality. Inputs: bench, STATE.md, DONE 74 -> NEXT 75.
+76 — cross-platform. Inputs: gates, source, STATE.md, DONE 75 -> NEXT 76.
 
 ## Progress ledger
 - 01 docs/SPEC.md e240aa7.
@@ -78,21 +78,22 @@
 - 72 tests/e2e.rs 9abc64a.
 - 73 tests/compression_golden.rs 0670de4.
 - 74 src/bin/bench.rs 526073d.
-- 75 fmt/clippy/test all exit 0, zero warnings.
+- 75 fmt/clippy/test ec41c61.
+- 76 paths/spawn/endings/discovery audited.
 
 ## Files changed
-- types/api/refactor/budget/compress/skeleton + tests
+- cli_agents + tools/mod (paths, exe discovery)
 - `STATE.md (updated)
 
 ## Decisions
-- No broad allow attribute silences a warning.
+- Spaces/Arabic paths work; no slash/exe assumption.
 
 ## Gate evidence
 - `cargo fmt --check` clean, full suite 151+101 pass.
-- fmt/clippy/test exit 0, zero warnings.
+- `cargo test` succeeds; checklist in reply.
 
 ## Known risks
 - ARCH stale; DNS TOCTOU.
 
 ## Next step
-76 — Next chained prompt (do not start until prompt 76 is given).
+77 — Next chained prompt (do not start until prompt 77 is given).
