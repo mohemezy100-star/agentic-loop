@@ -1,4 +1,4 @@
-# Host compatibility (0.3.1 Host-Only Edition)
+# Host compatibility (0.3.2 Host-Only Edition)
 
 | Host | Status | Evidence |
 |---|---|---|
@@ -17,3 +17,11 @@ Not compatible with every agent is claimed.
 The host owns reasoning, editing, shell, approvals, and provider access.
 agentic-loop cannot force a host to follow gate or handoff.
 License: MIT. Publish BLOCKED only by owner tag/publish authorization.
+
+## Host smoke procedure (reproducible)
+
+Record: host name, host version, binary version (`--version`),
+initialize result, tools/list count (must be 14), one
+agentic_state_read call, one agentic_gate call (asserted_by_host).
+Mark VERIFIED only with that direct session evidence attached.
+CI: not verified until an Actions run link/ID exists.

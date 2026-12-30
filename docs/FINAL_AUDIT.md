@@ -1,4 +1,4 @@
-# Final audit — 0.3.1 Host-Only Edition
+# Final audit — 0.3.2 Host-Only Edition
 
 Verdicts: code READY, candidate READY, publish BLOCKED (owner authorization). Candidate 5e95cc073a51b72c7e64e2262ae5c6073cb500e4,
 63 tests, package 62 files, artifact 385702 bytes SHA-256

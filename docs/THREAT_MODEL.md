@@ -1,4 +1,4 @@
-# Threat Model — host-only (current, 0.3.1)
+# Threat Model — host-only (current, 0.3.2)
 
 Legacy model archived in docs/THREAT_MODEL_LEGACY.md (removed
 provider/dashboard/auth/HTTP surfaces). This model covers only

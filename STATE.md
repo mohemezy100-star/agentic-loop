@@ -1,7 +1,7 @@
 # STATE
 
-Done through 95.5. Next: 95.6. Host Track complete.
-Version 0.3.1 Host-Only Edition. License MIT.
+Done through 95.6. Next: real host verification. Host Track complete.
+Version 0.3.2 Host-Only Edition. License MIT.
 Historical artifact agentic-loop-0.3.0-linux-x86_64.tar.gz superseded; no current artifact.
 Tests 75.
 Hosts: generic MCP VERIFIED; Codex/Claude/DeepSeek NOT VERIFIED.

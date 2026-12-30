@@ -1,4 +1,4 @@
-# agentic-loop — 0.3.1 Host-Only Edition
+# agentic-loop — 0.3.2 Host-Only Edition
 
 **agentic-loop works only inside MCP host agents** such as Codex
 and Claude Code. It is **not a standalone agent, dashboard, or
@@ -9,7 +9,7 @@ provider access. This layer provides compression, state, plan,
 gate, and handoff tools over MCP. No provider keys enter this
 process.
 
-Version **0.3.1 Host-Only Edition**. Rust 2021, std-only, zero
+Version **0.3.2 Host-Only Edition**. Rust 2021, std-only, zero
 crates. License: MIT (see LICENSE). Publish BLOCKED only by
 owner tag/publish authorization.
 

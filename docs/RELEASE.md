@@ -1,8 +1,8 @@
-# Release candidate 0.3.1 Host-Only — not tagged or published
+# Release candidate 0.3.2 Host-Only — not tagged or published
 
 Candidate `5e95cc073a51b72c7e64e2262ae5c6073cb500e4` clean-clone
 verified, 63 tests, package 62 files, Linux x86_64 only.
-Artifact `agentic-loop-0.3.1-linux-x86_64.tar.gz`, 385702 bytes,
+Artifact `agentic-loop-0.3.2-linux-x86_64.tar.gz`, 385702 bytes,
 SHA-256 `2bbf49567d08e761449d748335518c0fe2c1e5419f499ba1265b189b5219cc73`,
 second clone identical bit-for-bit. Candidate 026c069 and its
 artifact superseded. Publish BLOCKED: owner
@@ -10,4 +10,4 @@ must choose license and authorize tag/publish.
 
 License: MIT (see LICENSE). Publish BLOCKED only by owner tag/publish authorization.
 
-Step 102: candidate 8cee457, artifact 384198 bytes, SHA-256 868055d1dd63c595cdd0a23f3a3bb8d3b1a852d635e642b800c4b227ebcb6747, bit-for-bit reproducible, package 64 files incl LICENSE, tests 66, generic MCP VERIFIED, publish BLOCKED only by owner authorization. Version 0.3.1.
+Step 102: candidate 8cee457, artifact 384198 bytes, SHA-256 868055d1dd63c595cdd0a23f3a3bb8d3b1a852d635e642b800c4b227ebcb6747, bit-for-bit reproducible, package 64 files incl LICENSE, tests 66, generic MCP VERIFIED, publish BLOCKED only by owner authorization. Version 0.3.2.

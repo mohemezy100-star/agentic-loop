@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.3.2 — CI matrix and host evidence pack (95.6).
+
 ## 0.3.1 — trust fixes 94.1-94.5: schema contract, redaction, recorded gate, protocol, CI.
 
 ## 0.3.0 — Host-Only Edition (historical)
