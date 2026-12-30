@@ -1,19 +1,9 @@
 # Final audit — 0.3.0 Host-Only Edition
 
-Verdicts: code READY, candidate READY (Phase B clone/artifact
-in RELEASE.md), publish BLOCKED (no LICENSE, owner decision).
-
-Traceability: host-only MCP layer PASS (terminal refusal +
-initialize-required tests); MCP tools PASS (host smoke);
-context/tool-output/skeleton compression PASS (golden + bench
-library); state read/write + persistence PASS; plan/gate/
-handoff PASS (host_cli validation); removed surfaces PASS
-(source/binary search, adversarial tests). Live provider,
-vendor CLI, dashboard, SSE, SSRF, auth: deleted, not residual.
-Counts PASS 6 RESIDUAL 0 BLOCKER 1 (publish license).
-Unsafe zero, dependencies zero, Rust 2021.
-Deleted tests: auth_hardening, cli_adapters, command_injection,
-core_units, dashboard_stream, e2e, fuzz, live_providers,
-scripted_task, ssrf, traversal — deleted surfaces only.
-Residuals: estimated tokens, synthetic bench fixtures,
-pattern redaction, license blocker.
+Verdicts: code READY, candidate READY, publish BLOCKED
+(missing LICENSE). Candidate 5e95cc073a51b72c7e64e2262ae5c6073cb500e4,
+63 tests, package 62 files, artifact 385702 bytes SHA-256
+2bbf49567d08e761449d748335518c0fe2c1e5419f499ba1265b189b5219cc73
+bit-for-bit reproducible, Linux x86_64 only. Review findings
+fixed: state roundtrip, 14 schemas, plan/gate/handoff, docs sync.
+Residuals: estimated tokens, synthetic bench, pattern redaction.

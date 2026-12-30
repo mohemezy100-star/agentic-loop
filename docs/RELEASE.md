@@ -1,8 +1,9 @@
 # Release candidate 0.3.0 Host-Only — not tagged or published
 
-Candidate `026c0699187928e125239a9da8df7c9c6d29e0ee`, clean-clone
-60 tests, package 61 files, Linux x86_64 only.
-Artifact `agentic-loop-0.3.0-linux-x86_64.tar.gz`, 376671 bytes,
-SHA-256 `4a4950f208026cab7077fe1f142c6d182d63ca137be4dc9c87c2c6c8798e2b2a`,
-second clone identical bit-for-bit. This RELEASE/STATE update is
-a docs descendant of the candidate. Publish BLOCKED: no LICENSE.
+Candidate `5e95cc073a51b72c7e64e2262ae5c6073cb500e4` clean-clone
+verified, 63 tests, package 62 files, Linux x86_64 only.
+Artifact `agentic-loop-0.3.0-linux-x86_64.tar.gz`, 385702 bytes,
+SHA-256 `2bbf49567d08e761449d748335518c0fe2c1e5419f499ba1265b189b5219cc73`,
+second clone identical bit-for-bit. Candidate 026c069 and its
+artifact superseded. Publish BLOCKED: missing LICENSE, owner
+must choose license and authorize tag/publish.
