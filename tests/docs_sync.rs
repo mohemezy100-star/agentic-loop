@@ -17,7 +17,7 @@ fn docs_agree_host_only_030() {
     assert!(spec.contains("14 MCP tools"));
     assert!(spec.contains("LICENSE"));
     assert!(!spec.contains("optional serve"));
-    let changelog = include_str!("../CHANGELOG.md");
+    let changelog = include_str!("../CHANGELOG.md").replace("\r\n", "\n");
     assert!(changelog.starts_with("# Changelog\n\n## 0.3.2"));
     assert!(changelog.contains("Historical: 0.2.0"));
     let readme = include_str!("../README.md");
