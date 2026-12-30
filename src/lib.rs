@@ -24,6 +24,7 @@ pub mod json;
 pub mod log;
 pub mod planner;
 pub mod provider;
+pub mod providers;
 pub mod tool_output;
 pub mod types;
 pub mod verifier;

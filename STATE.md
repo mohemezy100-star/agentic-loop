@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-21 — `src/provider.rs`. Inputs verified: `src/types.rs`, `src/error.rs`, `STATE.md`, marker DONE 20 -> NEXT 21.
+22 — `src/providers/openai_compat.rs`. Inputs verified: `src/provider.rs`, `src/http_client.rs`, `STATE.md`, marker DONE 21 -> NEXT 22.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -24,36 +24,35 @@
 - 18 `src/verifier.rs` pushed `c6386d1`.
 - 19 `src/critic.rs` pushed `ef2217f`.
 - 20 `src/agent_loop.rs` pushed `9b39e51`.
-- 21 `src/provider.rs` 180/240 lines, one trait chat/stream/tools/usage/health, normalized errors, 60 tests pass.
+- 21 `src/provider.rs` pushed `ca9b689`.
+- 22 `src/providers/openai_compat.rs` 266/320 lines, DeepSeek/OpenAI-compat, env-only keys, strict JSON, 63 tests pass.
 
 ## Files changed
-- `src/provider.rs` (new), `src/lib.rs` (registers `provider`)
+- `src/providers/openai_compat.rs` + `mod.rs` (new), `src/lib.rs` (registers `providers`)
 - `STATE.md` (updated)
 
 ## Decisions
-- Provider: same `ChatResponse` for all adapters; errors normalized/redacted, 401/403 -> Auth, 408/504 -> Timeout.
+- OpenAI-compat: base URL+model switch provider; key env-only at call time; strict response validation.
+- Provider: same `ChatResponse`, normalized errors.
 - Loop: budget+cancel every iteration; verified-only completion.
 - Critic: 3 identical hashes -> approval; unsafe -> stop.
 - Verifier: no pass without evidence, exit 0 required.
 - Executor: one validated dispatch, high-risk needs approval.
 - Planner: action/files/risk/verification per step, max 12.
-- Tool output: head/tail/errors/repeats, cap 120 lines.
-- Compress: verbatim lines, fact-scored, dedup, metrics.
-- Context priority: rules > state > code > recent > old chat; drops reported.
-- Budget: chars/4, micro-dollar cost; 90% summary-only, 100% hard stop.
-- Types: private fields; `ToolResult` only from an existing `ToolCall`.
+- Tool output cap 120 lines; compress verbatim/fact-scored; context priority rules>state>code>recent>old.
+- Budget chars/4, 90% summary-only, 100% hard stop; types private fields.
 - HTTP via curl no shell, https-only/TLS 1.2+; JSON strict; log events capped 240 chars.
 - One `Error` enum + `Result<T>`; Display redacts; HTTP 401/403 -> safe `Error::Auth`.
 - SETTINGS block in `config.rs`; secrets env-only, named missing/empty errors, redacted `Secret`.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 60/60 pass.
-- `cargo test provider` 4/4: DeepSeek/local same type, default streaming, normalized redacted errors.
+- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 63/63 pass.
+- `cargo test openai_compat` 3/3: URL/model switch, strict JSON rejects dup keys/trailing commas, tool calls validated.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet; add in a docs step. Requires system curl at runtime; self-signed certs fail closed by design.
 
 ## Next step
-22 — Next chained prompt (do not start until prompt 22 is given).
+23 — Next chained prompt (do not start until prompt 23 is given).
