@@ -1,4 +1,4 @@
-# agentic-loop
+# agentic-loop — 0.2.0 Host-Agent Edition
 
 A complete full-stack agentic AI system in Rust that works above
 Codex, DeepSeek, Claude Code, Qoder, and other AI agents. It runs a

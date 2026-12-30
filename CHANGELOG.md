@@ -2,6 +2,33 @@
 
 All notable changes. Format: version, features, limits, risks.
 
+## 0.2.0 — Host-Agent Edition
+
+Host mode is the default: the host agent provides model and
+execution; this layer provides STATE, gates, and compression.
+Providers, server, dashboard, and auth are optional serve mode.
+
+### Features
+
+- Canonical `AGENTS.md` protocol plus thin adapters for Claude
+  Code, Gemini, Copilot, Cursor, Qoder, DeepSeek, and generic hosts.
+- `host <cmd>` JSON CLI and `mcp` stdio server (9 `agentic_*`
+  tools): compress, context, skeleton, index, rag, prompt, memory,
+  state — no API keys, no network, workspace-confined.
+- `install <target> [--agents a,b] [--dry-run]`: idempotent,
+  backs up replaced adapters, preserves existing `STATE.md`.
+- `doctor [target]`: JSON checks with exact fixes, read-only.
+- Project-local config examples in `agent/configs/`; global user
+  config is never overwritten. No echo fallback; mock demo only.
+
+### Limits and risks
+
+- Main Queue steps 84-92 remain (persistence, SSRF pinning, auth
+  hardening, dashboard stream, bench, ARCH/README sync, clean
+  clone, adversarial retest, final audit); Next is 84.
+- Vendor smoke unrun; vendor CLI invocation discovery-only;
+  DNS rebinding until step 85. See STATE.md Risks.
+
 ## 0.1.0
 
 First release. Version 0.1.0 lists features, limits, and known

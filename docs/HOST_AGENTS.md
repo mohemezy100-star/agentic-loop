@@ -167,3 +167,34 @@ The conversion is correct only while all of these hold:
 - The host agent provides model and execution; our layer provides
   STATE, gates, and compression.
 - The whole project still compiles.
+
+## Per-agent usage (0.2.0)
+
+Build once: `cargo build --release`. Then install per host:
+
+- Codex: `agentic-loop install <project> --agents codex`
+  (writes `AGENTS.md` + `.codex/config.toml` launching `mcp`).
+- Claude Code: `agentic-loop install <project> --agents claude`
+  (writes `CLAUDE.md` pointer + `.mcp.json`).
+- Gemini: `agentic-loop install <project> --agents gemini`
+  (writes `GEMINI.md` pointer + `.gemini/settings.json`).
+- DeepSeek (text-only tier): `agentic-loop install <project>
+  --agents deepseek`, then paste `agent/DEEPSEEK_SYSTEM.md` as the
+  system entry; it points to `AGENTS.md` + `STATE.md`.
+- Qoder: `agentic-loop install <project> --agents qoder`.
+- Generic MCP host: `agentic-loop install <project> --agents
+  generic`, or launch `./target/release/agentic-loop mcp` directly
+  (see `agent/configs/generic-mcp.json`).
+- Verify any install: `agentic-loop doctor <project>`.
+
+## Gate evidence (0.2.0, 2026-12-30)
+
+| Gate | Result |
+| --- | --- |
+| cargo fmt --check | exit 0 |
+| cargo clippy --all-targets -- -D warnings | exit 0, 0 warnings |
+| cargo test | exit 0, 283 passed |
+| cargo test host_agents | 5/5, no network or keys |
+| TODO/FIXME comments in src+tests | 0 (detector strings only) |
+| host doctor (installed demo) | ok:true, 5/5 checks pass |
+| Main Queue preserved | Done through 83, Next 84 |
