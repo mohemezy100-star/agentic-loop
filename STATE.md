@@ -1,9 +1,9 @@
 # STATE
 
-## Completed step
+## Done
 76 — cross-platform. Inputs: gates, STATE.md, DONE 75 -> NEXT 76.
 
-## Progress ledger
+## Ledger
 - 01 docs/SPEC.md e240aa7.
 - 02 docs/ARCH.md 6646203.
 - 03 Scaffold: 51181ee.
@@ -81,19 +81,19 @@
 - 75 fmt/clippy/test ec41c61.
 - 76 cross-platform audited.
 
-## Files changed
+## Files
 - cli_agents + tools/mod (paths, exe discovery)
 - `STATE.md (updated)
 
 ## Decisions
 - Spaces/Arabic paths work; no slash/exe assumption.
 
-## Gate evidence
+## Gate
 - `cargo fmt --check` clean, full suite 151+101 pass.
 - `cargo test` succeeds; checklist in reply.
 
-## Known risks
+## Risks
 - ARCH stale; DNS TOCTOU.
 
-## Next step
+## Next
 77 — Next chained prompt (do not start until prompt 77 is given).
