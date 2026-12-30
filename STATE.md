@@ -9,11 +9,11 @@ sync, 90 clean clone release, 91 adversarial retest, 92 final audit.
 Next: 84 — persistence.
 
 ## Host Track
-Done: H01 host-agents layer abf87f8; H02 canonical AGENTS + adapters 5751844; H03 host CLI 1bf6c92; H04 MCP stdio 3962423; H05 host configs 9bc29fb; H06 host install e325541; H07 host doctor f8d83d7; H08 host default c45f091.
-Files: README.md, docs/SPEC.md, docs/ARCH.md, src/main.rs, STATE.md.
-Decisions: host mode default (no args = host-first help); providers/server/dashboard/auth only via explicit `serve`; no echo, mock demo-only labeled.
-Gate: fmt/clippy/test exit 0, 278 passed; help host-first, serve OPTIONAL; doctor passes with empty provider env.
-Next: H09.
+Done: H01 host-agents layer abf87f8; H02 canonical AGENTS + adapters 5751844; H03 host CLI 1bf6c92; H04 MCP stdio 3962423; H05 host configs 9bc29fb; H06 host install e325541; H07 host doctor f8d83d7; H08 host default c45f091; H09 host tests 75282e0.
+Files: tests/host_agents.rs (134 lines), STATE.md.
+Decisions: integration tests on temporary projects only; no network or API keys.
+Gate: cargo test host_agents 5/5 (STATE preservation, drift, MCP handshake/list/call, CLI JSON errors, DeepSeek markers); full fmt/clippy/test exit 0, 283 passed.
+Next: H10.
 
 ## Risks
 Vendor smoke unrun; DNS rebinding until 85; ARCH sync until 89;
