@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-24 — `src/providers/ollama.rs`. Inputs verified: `src/provider.rs`, `STATE.md`, marker DONE 23 -> NEXT 24.
+25 — `src/cli_agents.rs`. Inputs verified: `src/config.rs`, `STATE.md`, marker DONE 24 -> NEXT 25.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -27,20 +27,21 @@
 - 21 `src/provider.rs` pushed `ca9b689`.
 - 22 `src/providers/openai_compat.rs` pushed `7d015bf`.
 - 23 `src/providers/anthropic.rs` pushed `9c1cb8a`.
-- 24 `src/providers/ollama.rs` 158/240 lines, loopback-only local models, 68 tests pass.
+- 24 `src/providers/ollama.rs` pushed `5518390`.
+- 25 `src/cli_agents.rs` 151/220 lines, PATH discovery without executing, 70 tests pass.
 
 ## Files changed
-- `src/providers/ollama.rs` (new), `src/providers/mod.rs` (registers it)
+- `src/cli_agents.rs` (new), `src/lib.rs` (registers `cli_agents`)
 - `STATE.md` (updated)
 
 ## Decisions
-- Ollama: loopback only by default (127/8, localhost, ::1); public/LAN/userinfo tricks rejected; no key.
+- CLI agents: Codex/Claude/Qoder + `AGENTIC_CLI_AGENTS` discovered by stat only, never executed; name/path/availability.
+- Ollama: loopback only by default.
 - Anthropic: tool_use -> ToolCall, 30s timeout.
 - OpenAI-compat: base URL+model switch; strict JSON.
 - Provider: same `ChatResponse`, normalized errors.
 - Loop: budget+cancel every iteration; verified-only completion.
 - Critic: 3 identical hashes -> approval; unsafe -> stop.
-- Verifier: no pass without evidence, exit 0 required.
 - Tool output cap 120 lines; compress verbatim/fact-scored; context priority rules>state>code>recent>old.
 - Budget chars/4, 90% summary-only, 100% hard stop; types private fields.
 - HTTP via curl no shell, https-only/TLS 1.2+; JSON strict; log events capped 240 chars.
@@ -49,12 +50,12 @@
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 68/68 pass.
-- `cargo test ollama` 2/2: 127.0.0.1/localhost/::1 accepted; public IP, LAN, lookalike host rejected.
+- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 70/70 pass.
+- `cargo test cli_agents` 2/2: fake codex found, marker proves never executed; missing -> unavailable.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-25 — Next chained prompt (do not start until prompt 25 is given).
+26 — Next chained prompt (do not start until prompt 26 is given).
