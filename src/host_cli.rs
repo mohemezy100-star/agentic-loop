@@ -458,7 +458,10 @@ pub fn run(command: &str, workspace: &Path, input_json: &str) -> (i32, String) {
         dispatch(command, workspace, &input)
     });
     match result {
-        Ok(value) => (0, json::stringify(&value).unwrap_or_else(|_| "{}".into())),
+        Ok(value) => (
+            0,
+            redact(&json::stringify(&value).unwrap_or_else(|_| "{}".into())),
+        ),
         Err(error) => {
             let code = match &error {
                 Error::Denied(_) => "denied",

@@ -121,3 +121,49 @@ fn schemas_14_tools_and_invalid_args_no_mutation() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn redaction_all_families_absent() {
+    use agentic_loop::error::redact;
+    let cases = [
+        "sk-FAKEEXAMPLE123456",
+        "sk-proj-FAKEEXAMPLE123456",
+        "github_pat_FAKEEXAMPLE123456",
+        "ghp_FAKEEXAMPLE123456",
+        "gho_FAKEEXAMPLE123456",
+        "ghu_FAKEEXAMPLE123456",
+        "ghs_FAKEEXAMPLE123456",
+        "ghr_FAKEEXAMPLE123456",
+        "AIzaFAKEEXAMPLE123456789",
+        "AKIAFAKEEXAMPLE12345",
+        "ASIAFAKEEXAMPLE12345",
+        "xoxb-FAKEEXAMPLE123456",
+        "Bearer FAKEEXAMPLE123456",
+        "eyJFAKEEXAMPLE123.eyJFAKEEXAMPLE456.FAKEEXAMPLE789sig",
+        "postgres://user:FAKEEXAMPLE123@host/db",
+        "password=FAKEEXAMPLE123",
+        "passwd: FAKEEXAMPLE123",
+        "pwd=FAKEEXAMPLE123",
+        "secret=FAKEEXAMPLE123",
+        "token=FAKEEXAMPLE123",
+        "api_key=FAKEEXAMPLE123",
+        "access_token: FAKEEXAMPLE123",
+        "private_key=FAKEEXAMPLE123",
+        r#"{"password":"FAKEEXAMPLE123"}"#,
+    ];
+    for case in cases {
+        let out = redact(case);
+        assert!(!out.contains("FAKEEXAMPLE"), "{case} -> {out}");
+        assert!(out.contains("<redacted>"), "{case} -> {out}");
+    }
+    let key = "-----BEGIN PRIVATE KEY-----\nFAKEEXAMPLE123\n-----END PRIVATE KEY-----";
+    assert!(!redact(key).contains("FAKEEXAMPLE"));
+    assert_eq!(
+        redact(r#"{"password":"FAKEEXAMPLE123"}"#),
+        r#"{"password":"<redacted>"}"#
+    );
+    // No false positives.
+    assert_eq!(redact("token count is 42"), "token count is 42");
+    assert_eq!(redact("password"), "password");
+    assert_eq!(redact("password: "), "password: ");
+}

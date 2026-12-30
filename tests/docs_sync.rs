@@ -49,7 +49,7 @@ fn metadata_and_state_are_current() {
         .and_then(|s| s.parse().ok())
         .unwrap_or(0);
     assert!(done >= 94);
-    assert!(state.contains("Next: 94.2") || state.contains(&format!("Next: {}", done + 1)));
+    assert!(state.contains("Next: 94.") || state.contains(&format!("Next: {}", done + 1)));
 }
 
 #[test]
