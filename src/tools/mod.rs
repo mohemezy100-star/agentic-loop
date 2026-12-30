@@ -15,6 +15,7 @@ pub mod git;
 pub mod read;
 pub mod run;
 pub mod search;
+pub mod web;
 pub mod write;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -207,6 +208,7 @@ pub fn builtin_registry() -> Registry {
     registry.register(search::spec());
     registry.register(run::spec());
     registry.register(git::spec());
+    registry.register(web::spec());
     registry
 }
 
@@ -257,9 +259,10 @@ mod tests {
                 "patch_file",
                 "search",
                 "run_command",
-                "git"
+                "git",
+                "web_fetch"
             ]
         );
-        assert_eq!(registry.schemas().len(), 6);
+        assert_eq!(registry.schemas().len(), 7);
     }
 }
