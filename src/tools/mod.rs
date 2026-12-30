@@ -12,6 +12,7 @@ use crate::planner::Risk;
 use crate::types::{ToolCall, ToolResult};
 
 pub mod read;
+pub mod search;
 pub mod write;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -196,6 +197,7 @@ pub fn builtin_registry() -> Registry {
     registry.register(read::spec());
     registry.register(write::write_spec());
     registry.register(write::patch_spec());
+    registry.register(search::spec());
     registry
 }
 
@@ -240,8 +242,8 @@ mod tests {
         }
         assert_eq!(
             registry.names(),
-            vec!["read_file", "write_file", "patch_file"]
+            vec!["read_file", "write_file", "patch_file", "search"]
         );
-        assert_eq!(registry.schemas().len(), 3);
+        assert_eq!(registry.schemas().len(), 4);
     }
 }

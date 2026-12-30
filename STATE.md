@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-33 — `src/tools/write.rs`. Inputs verified: `src/tools/read.rs`, `STATE.md`, marker DONE 32 -> NEXT 33.
+34 — `src/tools/search.rs`. Inputs verified: `src/tools/read.rs`, `STATE.md`, marker DONE 33 -> NEXT 34.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -36,15 +36,16 @@
 - 30 `src/providers/mock.rs` pushed `1da2e97`.
 - 31 `src/tools/mod.rs` pushed `0701c7c`.
 - 32 `src/tools/read.rs` pushed `bbb5b8c`.
-- 33 `src/tools/write.rs` 258/340 lines, atomic write/patch/backup/diff, 95 tests pass.
+- 33 `src/tools/write.rs` pushed `fd275d0`.
+- 34 `src/tools/search.rs` 212/260 lines, bounded filename+text search, 97 tests pass.
 
 ## Files changed
-- `src/tools/write.rs` (new), `src/tools/mod.rs` (registers `write`), `src/tools/read.rs` (shared `resolve`)
+- `src/tools/search.rs` (new), `src/tools/mod.rs` (registers `search`)
 - `STATE.md` (updated)
 
 ## Decisions
-- Write: atomic temp+rename, .bak backup, exact-1 patch (0/many fail byte-identical), unified diff.
-- Read: canonical confinement, binary/>1MB refused.
+- Search: max 100 matches, 120-char snippets, skips .git/target/binaries/>1MB, no symlink follow.
+- Write: atomic, backup, exact-1 patch, diff.
 - Retry/SSE/router: auth never retried; 256KB events; cheapest vs strongest.
 - Compression/context/budget: verbatim facts, priority packing, 90% summary-only.
 - HTTP via curl no shell https-only; JSON strict; one redacting `Error` enum.
@@ -52,12 +53,12 @@
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 95/95 pass.
-- `cargo test write` 3/3 new: atomic+backup+diff, failed patches byte-identical, escape rejected.
+- `cargo fmt --check` clean, `cargo check` zero warnings, full suite 97/97 pass.
+- `cargo test search` 2/2: path/line/snippet, .git+binary skipped, cap 100.
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
 - New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
-34 — Next chained prompt (do not start until prompt 34 is given).
+35 — Next chained prompt (do not start until prompt 35 is given).
