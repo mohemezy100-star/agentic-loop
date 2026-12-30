@@ -1,7 +1,7 @@
 # STATE
 
 ## Done
-78 — README. Inputs: scripts, SPEC, STATE.md, DONE 77 -> NEXT 78.
+79 — release docs. Inputs: README, gates, STATE.md, DONE 78 -> NEXT 79.
 
 ## Ledger
 - 01 docs/SPEC.md e240aa7.
@@ -81,21 +81,22 @@
 - 75 fmt/clippy/test ec41c61.
 - 76 cross-platform 2327963.
 - 77 run scripts 1da2788.
-- 78 README.md verified.
+- 78 README.md 4f1bcf5.
+- 79 RELEASE + CHANGELOG, gate defined.
 
 ## Files
-- README.md
+- docs/RELEASE.md, CHANGELOG.md
 - `STATE.md (updated)
 
 ## Decisions
-- Env var names only, no real keys in docs.
+- 0.1.0 features/limits/risks listed honestly.
 
 ## Gate
 - `cargo fmt --check` clean, full suite 151+101 pass.
-- New user to dashboard under 10 minutes.
+- Release blocked by tests/warnings/secrets/TODOs/docs.
 
 ## Risks
 - ARCH stale; DNS TOCTOU.
 
 ## Next
-79 — Next chained prompt (do not start until prompt 79 is given).
+80 — Next chained prompt (do not start until prompt 80 is given).
