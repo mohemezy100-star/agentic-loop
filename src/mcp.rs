@@ -124,6 +124,12 @@ fn tool_schema(command: &str) -> Value {
         ),
         "memory-store" => schema(vec![("text", "string"), ("tags", "array")], &["text"]),
         "memory-recall" => schema(vec![("query", "string")], &["query"]),
+        "state" => schema(vec![], &[]),
+        "tool-output" => schema(vec![("text", "string")], &["text"]),
+        "state-write" => schema(vec![("text", "string")], &["text"]),
+        "plan" | "gate" | "handoff" => {
+            schema(vec![("goal", "string"), ("steps", "array")], &["goal"])
+        }
         _ => schema(vec![], &[]),
     }
 }

@@ -334,8 +334,62 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
 }
 
 /// Run one host command on a JSON string. Returns (exit code, JSON).
+fn allowed_fields(command: &str) -> Option<&'static [&'static str]> {
+    Some(match command {
+        "compress" => &["text", "budget_tokens"],
+        "context" => &["items", "budget_tokens"],
+        "skeleton" => &["source", "path"],
+        "index" => &["files", "paths", "symbol"],
+        "rag" => &["query", "files", "paths"],
+        "prompt" => &["task", "input", "output", "gate", "context"],
+        "memory-store" => &["text", "tags"],
+        "memory-recall" => &["query"],
+        "state" => &[],
+        "tool-output" | "state-write" => &["text"],
+        "plan" | "gate" | "handoff" => &["goal", "steps"],
+        _ => return None,
+    })
+}
+fn validate(command: &str, input: &Value) -> Result<()> {
+    let allowed = allowed_fields(command)
+        .ok_or_else(|| Error::Invalid(format!("unknown host command: {command}")))?;
+    let fields = match input {
+        Value::Object(fields) => fields,
+        _ => return Err(Error::Invalid("arguments must be object".into())),
+    };
+    for (name, value) in fields {
+        if !allowed.contains(&name.as_str()) {
+            return Err(Error::Invalid(format!("unknown field: {name}")));
+        }
+        let ok = match name.as_str() {
+            "budget_tokens" => matches!(value, Value::Number(n) if *n >= 0.0),
+            "items" | "files" | "paths" | "tags" | "steps" => {
+                matches!(value, Value::Array(_))
+            }
+            _ => matches!(value, Value::String(_)),
+        };
+        if !ok {
+            return Err(Error::Invalid(format!("wrong type: {name}")));
+        }
+        if let Value::String(text) = value {
+            if text.len() > MAX_INPUT_BYTES {
+                return Err(Error::Invalid(format!("oversized field: {name}")));
+            }
+        }
+    }
+    Ok(())
+}
 pub fn run(command: &str, workspace: &Path, input_json: &str) -> (i32, String) {
-    let result = json::parse(input_json).and_then(|input| dispatch(command, workspace, &input));
+    if input_json.len() > MAX_INPUT_BYTES {
+        return (
+            2,
+            "{\"error\":{\"code\":\"invalid\",\"message\":\"oversized input\"}}".into(),
+        );
+    }
+    let result = json::parse(input_json).and_then(|input| {
+        validate(command, &input)?;
+        dispatch(command, workspace, &input)
+    });
     match result {
         Ok(value) => (0, json::stringify(&value).unwrap_or_else(|_| "{}".into())),
         Err(error) => {
@@ -426,11 +480,14 @@ mod tests {
         );
         assert_eq!(code, 0, "{out}");
         assert!(out.contains("You are"), "{out}");
-        let files = r#"{"files":[{"path":"src/a.rs","source":"pub fn alpha() {}\n"}],"symbol":"alpha","query":"alpha"}"#;
+        let files =
+            r#"{"files":[{"path":"src/a.rs","source":"pub fn alpha() {}\n"}],"symbol":"alpha"}"#;
         let (code, out) = run("index", &dir, files);
         assert_eq!(code, 0, "{out}");
         assert!(out.contains("src/a.rs"), "{out}");
-        let (code, out) = run("rag", &dir, files);
+        let rag_files =
+            r#"{"files":[{"path":"src/a.rs","source":"pub fn alpha() {}\n"}],"query":"alpha"}"#;
+        let (code, out) = run("rag", &dir, rag_files);
         assert_eq!(code, 0, "{out}");
         assert!(out.contains("hits"), "{out}");
         let (code, _) = run(

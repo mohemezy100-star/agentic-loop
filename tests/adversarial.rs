@@ -63,3 +63,61 @@ fn mcp_malformed_bounded() {
     let response = handle_line_session("not json", &dir, &mut session).unwrap_or_default();
     assert!(response.contains("error"));
 }
+
+#[test]
+fn schemas_14_tools_and_invalid_args_no_mutation() {
+    use agentic_loop::host_cli::run;
+    let dir = std::env::temp_dir().join(format!("agentic-schema95-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("dir");
+    std::fs::write(dir.join("STATE.md"), "# STATE\nKEEP\n").expect("state");
+    let mut session = Session::default();
+    let _ = handle_line_session(
+        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#,
+        &dir,
+        &mut session,
+    );
+    let list = handle_line_session(
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+        &dir,
+        &mut session,
+    )
+    .unwrap_or_default();
+    for name in [
+        "agentic_compress",
+        "agentic_context",
+        "agentic_skeleton",
+        "agentic_index",
+        "agentic_rag",
+        "agentic_prompt",
+        "agentic_memory_store",
+        "agentic_memory_recall",
+        "agentic_tool_output",
+        "agentic_state_write",
+        "agentic_plan",
+        "agentic_gate",
+        "agentic_handoff",
+        "agentic_state_read",
+    ] {
+        assert!(list.contains(name), "{name}");
+    }
+    assert_eq!(list.matches("inputSchema").count(), 14);
+    assert!(list.contains("\"additionalProperties\":false"));
+    for (command, input) in [
+        ("tool-output", "{}"),
+        ("state-write", r#"{"text":"x","unknown":1}"#),
+        ("plan", r#"{"goal":123}"#),
+        ("gate", "{}"),
+        ("handoff", r#"{"goal":"g","bogus":true}"#),
+    ] {
+        let (code, _) = run(command, &dir, input);
+        assert_eq!(code, 2, "{command}");
+    }
+    let big = format!(r#"{{"text":"{}"}}"#, "x".repeat(4 * 1024 * 1024 + 1));
+    assert_eq!(run("state-write", &dir, &big).0, 2);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("STATE.md")).expect("keep"),
+        "# STATE\nKEEP\n"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
