@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-64 — traversal tests. Inputs: redact, fs tools, `STATE.md`, DONE 63 -> NEXT 64.
+65 — injection tests. Inputs: traversal, runners, `STATE.md`, DONE 64 -> NEXT 65.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` `e240aa7`.
@@ -67,21 +67,22 @@
 - 61 `docs/THREAT_MODEL.md` `e975a6a`.
 - 62 `src/injection.rs` `53a3c8b`.
 - 63 `src/redact.rs` `d437098`.
-- 64 `tests/traversal.rs` 94/300 lines, symlink write fixed, 152 tests pass.
+- 64 `tests/traversal.rs` `70d8f12`.
+- 65 `tests/command_injection.rs` 81/280 lines, flag fix, 155 tests pass.
 
 ## Files changed
-- `tests/traversal.rs` (new), `src/tools/write.rs`
+- `tests/command_injection.rs` (new), `src/tools/run.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- Traversal: encoded/absolute/symlink denied; temp dirs only.
+- Injection: operators inert; dangerous flag prefixes denied.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 148+4 pass.
-- `cargo test traversal` 4/4 in temp dirs; weakness fixed.
+- `cargo fmt --check` clean, full suite 148+7 pass.
+- `cargo test command_injection` 3/3, no destructive execution.
 
 ## Known risks
 - ARCH stale; curl required.
 
 ## Next step
-65 — Next chained prompt (do not start until prompt 65 is given).
+66 — Next chained prompt (do not start until prompt 66 is given).

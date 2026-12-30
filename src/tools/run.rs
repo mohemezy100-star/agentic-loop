@@ -55,7 +55,20 @@ pub fn validate(program: &str, args: &[&str], configured: &[&str]) -> Result<()>
     }
     // Dangerous flags never pass, even for allowlisted programs.
     for arg in args {
-        if *arg == "--config" || arg.starts_with("--exec") || *arg == "-c" {
+        // Prefix match: --config=..., --output=... are the same
+        // flag as the spaced form and must not slip through.
+        let dangerous = [
+            "--config",
+            "--exec",
+            "--output",
+            "--open",
+            "--manifest-path",
+            "--target-dir",
+            "--pathspec-from-file",
+        ]
+        .iter()
+        .any(|flag| arg.starts_with(flag));
+        if dangerous || *arg == "-c" {
             return Err(Error::Denied(format!("flag not allowed: {arg}")));
         }
     }
