@@ -226,6 +226,8 @@ mod tests {
     fn installed_project_passes_and_stale_adapter_fails() {
         let dir = target("installed");
         crate::host_install::install(&dir, &["claude".to_string()], false).expect("install");
+        std::fs::create_dir_all(dir.join("target/release")).expect("release dir");
+        std::fs::write(dir.join(HELPER_BINARY), "fake").expect("helper");
         let (ok, report) = report_json(&dir);
         assert!(ok, "{report}");
         std::fs::write(dir.join("CLAUDE.md"), "stale\n").expect("stale");
