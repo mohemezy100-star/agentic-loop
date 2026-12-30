@@ -50,7 +50,6 @@
 ## Decisions
 - Memory: append-only JSONL, hashed dedup, tags/ts, recall <=8 in 1200 tokens, secrets refused.
 - Web: https-only, private/metadata rejected.
-- Retry/compression/budget: auth never retried; verbatim facts; 90% summary-only.
 - HTTP via curl no shell https-only; JSON strict; one redacting `Error` enum.
 - SETTINGS block in `config.rs`; secrets env-only, named missing/empty errors, redacted `Secret`.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
