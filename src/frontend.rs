@@ -121,6 +121,10 @@ ul{margin:.25rem 0;padding-left:1.2rem}
       <button type="submit">Save settings</button>
     </form>
   </section>
+  <section aria-labelledby="events-h">
+    <h2 id="events-h">Run events</h2>
+    <ul id="events"><li class="muted">waiting…</li></ul>
+  </section>
   <section aria-labelledby="files-h">
     <h2 id="files-h">Workspace files</h2>
     <ul id="files"><li class="muted">loading…</li></ul>
@@ -264,6 +268,24 @@ $("provider-form").addEventListener("submit", async (event) => {
   $("key-status").textContent = "key (" + s.key_env + "): " + s.key_status;
   $("status").textContent = "provider settings saved";
 });
+let lastEventId = 0;
+async function pollEvents() {
+  try {
+    const res = await fetch("/api/events?run=run-1&after=" + lastEventId);
+    const body = await res.text();
+    for (const block of body.split("\n\n")) {
+      const idLine = block.split("\n").find((l) => l.startsWith("id: "));
+      const dataLine = block.split("\n").find((l) => l.startsWith("data: "));
+      if (!idLine || !dataLine) continue; // heartbeat comment
+      lastEventId = Number(idLine.slice(4));
+      const li = document.createElement("li");
+      li.textContent = "#" + lastEventId + " " + dataLine.slice(6);
+      $("events").append(li);
+    }
+  } catch (err) { /* reconnect on next poll, replay from lastEventId */ }
+}
+setInterval(pollEvents, 1000);
+pollEvents();
 loadProvider();
 loadExplorer("");
 $("refresh").addEventListener("click", refresh);

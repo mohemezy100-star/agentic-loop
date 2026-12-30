@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-48 — provider settings. Inputs verified: explorer files, `src/config.rs`, `STATE.md`, marker DONE 47 -> NEXT 48.
+49 — `src/events.rs`. Inputs verified: `src/api.rs`, `src/frontend.rs`, `src/sse.rs`, `STATE.md`, marker DONE 48 -> NEXT 49.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -51,22 +51,23 @@
 - 45 chat + run controls pushed `3938457`.
 - 46 dashboard metrics pushed `6284dd4`.
 - 47 explorer + diff pushed `d03d423`.
-- 48 provider settings UI/API, masked key only, 121 tests pass.
+- 48 provider settings pushed `cd27afb`.
+- 49 `src/events.rs` 121/280 lines, ring replay wired API/UI, 123 tests pass.
 
 ## Files changed
-- `src/frontend.rs`, `src/api.rs` (provider-settings)
+- `src/events.rs` (new), `src/api.rs`, `src/frontend.rs`, `src/lib.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- Provider settings: base URL/model/temperature/budget, key env-only masked last 4.
+- Events: max 1000/run ring, replay after last id, heartbeat 15s.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 121/121 pass.
-- `cargo test settings` pass; responses contain no full secret.
+- `cargo fmt --check` clean, full suite 123/123 pass.
+- `cargo test events` 2/2: after 42 replays 43 onward; ring bounded.
 
 ## Known risks
 - ARCH docs stale (settings.rs, new modules). Requires system curl.
 
 ## Next step
-49 — Next chained prompt (do not start until prompt 49 is given).
+50 — Next chained prompt (do not start until prompt 50 is given).

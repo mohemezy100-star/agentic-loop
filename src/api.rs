@@ -90,6 +90,7 @@ pub struct Api {
     counter: AtomicUsize,
     metrics: Mutex<Metrics>,
     provider: Mutex<ProviderSettings>,
+    events: Mutex<crate::events::EventLog>,
 }
 
 impl Api {
@@ -102,6 +103,7 @@ impl Api {
             counter: AtomicUsize::new(1),
             metrics: Mutex::new(Metrics::default()),
             provider: Mutex::new(ProviderSettings::default()),
+            events: Mutex::new(crate::events::EventLog::new()),
         }
     }
 
@@ -156,6 +158,7 @@ impl Api {
             ("GET", "/api/diff") => self.diff(),
             ("GET", "/api/provider-settings") => self.provider_settings(),
             ("POST", "/api/provider-settings") => self.update_provider_settings(request),
+            ("GET", "/api/events") => self.events(request),
             ("GET", "/api/settings") => ok(obj(vec![
                 ("workspace", text(SETTINGS.workspace)),
                 ("state_token_budget", num(SETTINGS.state_token_budget)),
@@ -354,6 +357,30 @@ impl Api {
         self.provider_settings()
     }
 
+    fn events(&self, request: &Request) -> Response {
+        let run = query_param(request, "run").unwrap_or_else(|| "run-1".into());
+        let after: u64 = query_param(request, "after")
+            .and_then(|value| value.parse().ok())
+            .or_else(|| {
+                request
+                    .header("last-event-id")
+                    .and_then(|value| value.parse().ok())
+            })
+            .unwrap_or(0);
+        let log = self.events.lock().unwrap_or_else(|e| e.into_inner());
+        let mut response = Response::text(200, &log.replay_sse(&run, after));
+        response.content_type = "text/event-stream".into();
+        response
+            .headers
+            .push(("Cache-Control".into(), "no-cache".into()));
+        response
+    }
+
+    pub fn record_event(&self, run_id: &str, kind: &str, data: &str) {
+        let mut log = self.events.lock().unwrap_or_else(|e| e.into_inner());
+        log.record(run_id, kind, data);
+    }
+
     fn metrics(&self) -> Response {
         let tasks = self.tasks.load().unwrap_or_default();
         let steps: usize = tasks.iter().map(|task| task.verified_steps).sum();
@@ -387,6 +414,7 @@ impl Api {
             _ => return error(400, "invalid", "goal is required"),
         };
         let id = format!("run-{}", self.counter.fetch_add(1, Ordering::SeqCst));
+        self.record_event(&id, "run_created", &goal);
         match self.tasks.create(&id, &goal, 1) {
             Ok(task) => Response::json(
                 201,
