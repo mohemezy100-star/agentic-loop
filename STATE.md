@@ -75,7 +75,6 @@
 
 ## Decisions
 - Traversal: encoded/absolute/symlink denied; temp dirs only.
-- STATE budget 700 units, one ledger line per step.
 
 ## Gate evidence
 - `cargo fmt --check` clean, full suite 148+4 pass.
