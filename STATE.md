@@ -53,7 +53,7 @@
 
 ## Known risks
 - `docs/ARCH.md` still says `settings.rs`; rename to `config.rs` in a docs step.
-- New modules not in ARCH table yet; add in a docs step. Requires system curl at runtime; self-signed certs fail closed by design.
+- New modules not in ARCH table yet. Requires system curl; self-signed certs fail closed.
 
 ## Next step
 24 — Next chained prompt (do not start until prompt 24 is given).
