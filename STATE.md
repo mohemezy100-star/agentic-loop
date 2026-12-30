@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-50 — headers + main wiring. Inputs verified: modules through 49, `STATE.md`, marker DONE 49 -> NEXT 50.
+51 — `src/prompt.rs`. Inputs verified: `src/context.rs`, `src/compress.rs`, `STATE.md`, marker DONE 50 -> NEXT 51.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` pushed `e240aa7`.
@@ -53,22 +53,23 @@
 - 47 explorer + diff pushed `d03d423`.
 - 48 provider settings pushed `cd27afb`.
 - 49 `src/events.rs` pushed `d934a23`.
-- 50 headers 82/180 + main 124/240 wired, 124 tests pass.
+- 50 headers + main pushed `789ab15`.
+- 51 `src/prompt.rs` 170/300 lines, 8 quality elements, 126 tests pass.
 
 ## Files changed
-- `src/http_headers.rs`, `src/main.rs`, `src/api.rs`, `src/lib.rs`
+- `src/prompt.rs` (new), `src/lib.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- Headers: UI ETag/304, API no-store, CSP/nosniff/frame-deny. Main serves 127.0.0.1.
+- Prompt: role/directive/audience/input/output/constraints/gate/example, compressed context.
 - STATE budget 700 units (bytes/4), fixed template, one ledger line per step.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 124/124 pass.
-- `cargo run serve` local; GET /health 200 {status:ok} verified.
+- `cargo fmt --check` clean, full suite 126/126 pass.
+- `cargo test prompt` 2/2: all 8 elements; starts You are + Create.
 
 ## Known risks
 - ARCH docs stale. Requires system curl.
 
 ## Next step
-51 — Next chained prompt (do not start until prompt 51 is given).
+52 — Next chained prompt (do not start until prompt 52 is given).
