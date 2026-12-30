@@ -1,78 +1,81 @@
-# Release
+# Release candidate 0.2.0 — verified, not tagged or published
 
-How to cut a release. A release is blocked by failing tests,
-warnings, secrets, TODOs, or missing docs. No exceptions, no
-broad allow attributes, no weakened tests.
+**Release candidate verified, not tagged or published.**
+Adversarial retest (91) and final audit (92) still pending.
+No GitHub Release and no crates.io publish in this step.
+Platform actually built and smoked: **Linux x86_64 only**; no
+other platform support is claimed.
 
-## Versioning
+- Candidate commit: `64ec8fabaaa267a3b6cfc0e4d889cba91af4f730`
+  (local HEAD, origin/main, and clean-clone HEAD identical;
+  clone `--no-tags --single-branch --branch main`, clean status
+  before and after verification)
+- Version: 0.2.0
+- rustc 1.100.1, cargo 1.100.1
+- Test count in clean clone: **315 passed**
+- Bench headline: synthetic seeded repetitive fixture,
+  36204 to 370 estimated tokens (estimated tokens only, not
+  provider billing, not expected real-world savings)
+- Artifact: `agentic-loop-0.2.0-linux-x86_64.tar.gz`, 752028 bytes
+- Artifact SHA-256: `a5938d7004246ff3f0ffaeb1b6499320992bafad1dc2cac88943cfbea4952a11`
+- Package file count: 115 (`cargo package --list`)
+- Second fresh clone + build with path remapping: binary
+  SHA-256 identical, artifact SHA-256 identical —
+  bit-for-bit reproducible on this platform/toolchain.
 
-Semantic versioning: MAJOR.MINOR.PATCH. Current version: 0.1.0
-(`Cargo.toml`). Bump PATCH for fixes, MINOR for features,
-MAJOR for breaking changes. Update `CHANGELOG.md` in the same
-change, listing features, limits, and known risks honestly.
+Artifact size and SHA-256 are recorded in `SHA256SUMS` beside
+the artifact and in STATE.md; the copy of this file inside the
+artifact predates those two values (self-reference).
 
-## Build
+## Verification commands (clean clone, temporary HOME,
+## CARGO_HOME, CARGO_TARGET_DIR, no provider secrets)
 
 ```sh
-cargo build --release --offline
-./target/release/agentic-loop version
-```
-
-Zero crates: `cargo tree --offline` shows exactly one package.
-Named system tools only: curl, cargo, git, codex/claude/qoder
-(see `docs/SUPPLY_CHAIN.md`).
-
-## Test gate (all must exit 0)
-
-```sh
+git clone --no-tags --single-branch --branch main \
+  https://github.com/mohemezy100-star/agentic-loop.git
 cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-cargo test e2e
-cargo run --bin bench
+cargo clippy --all-targets --locked --offline -- -D warnings
+cargo test --locked --offline
+cargo build --release --locked --offline
+./agentic-loop --help
+./agentic-loop --version        # agentic-loop 0.2.0
+./agentic-loop bench --quick --json --check bench/baseline.json
+cargo package --list --locked --offline
+cargo package --locked --offline
 ```
 
-## Security gate
+All exited 0. MCP stdio smoke against the clone-built binary:
+initialize (protocol 2024-11-05), tools/list,
+`agentic_state_read` isError false, `agentic_compress`
+isError false. Loopback serve smoke on an ephemeral port:
+`/health` 200 `{"status":"ok","version":"0.2.0"}` with CSP,
+nosniff, frame-deny, no-referrer headers; `GET /api/stream`
+200 `text/event-stream; charset=utf-8`, Cache-Control no-store,
+`retry: 3000`; terminated cleanly. No live provider or vendor
+CLI calls.
 
-- No secrets in the tree: keys are environment-only; search the
-  diff for key material before tagging. Never print a key.
-- No TODO/FIXME/placeholder markers in shipped code or docs.
-- Docs present and current: README.md, CHANGELOG.md,
-  docs/SPEC.md, docs/ARCH.md, docs/THREAT_MODEL.md,
-  docs/SUPPLY_CHAIN.md, STATE.md within 700 tokens.
-- Dashboard binds 127.0.0.1 only; no new network exposure.
+Package audit: no `.env`, `.agentic` state, target output,
+private keys, provider keys, or local absolute paths packaged
+or tracked. `Cargo.lock` tracked, `[dependencies]` empty,
+version 0.2.0 in Cargo.toml, README, and `--version`.
 
-If any check fails, the release stops. Fix, rerun the whole gate.
+Release fix in candidate: verification commands no longer
+inherit `CARGO_TARGET_DIR` (clean-clone test contamination),
+and `.gitignore` covers `.agentic/` and `.env`.
 
-## Backup
+## Publish blockers and known limitations
 
-Before tagging, copy the state that matters:
-
-```sh
-cp STATE.md STATE.md.bak
-cp -r .agentic .agentic.bak 2>/dev/null || true
-git status
-```
-
-Keep the previous release binary until the new one is verified.
-
-## Tag and publish
-
-```sh
-git tag v0.1.0
-git push origin main v0.1.0
-```
-
-Verify the remote head matches what you sent. Attach the release
-binary and the CHANGELOG entry to the release notes.
-
-## Rollback
-
-1. Stop the dashboard (Ctrl-C).
-2. Check out the previous tag: `git checkout v0.1.0`
-3. Rebuild: `cargo build --release --offline`
-4. Restore state if needed: `cp STATE.md.bak STATE.md`
-5. Start again: `./run.sh` and check
-   `curl http://127.0.0.1:8787/health`
-
-Rollback never rewrites history and never force-pushes.
+- **No LICENSE file** in the repository (Cargo.toml declares
+  `license = "MIT"` only): publish blocker until the owner adds
+  the license text; no license choice invented here.
+- Cargo manifest has no repository/homepage/documentation
+  metadata (cargo package warning).
+- Live provider and vendor CLI smoke unrun; vendor CLI
+  discovery-only, invocation unverified.
+- Timeout kills direct child only; descendants may survive.
+- Cookie Secure omitted on plain-HTTP loopback.
+- Token counts are estimates, not provider billing.
+- System curl dependency for provider/web HTTPS.
+- When login is not configured, loopback dashboard is open to
+  local processes.
+- Not tagged or published; steps 91–92 pending.
