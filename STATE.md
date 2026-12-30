@@ -43,9 +43,7 @@
 - SSE: raw-byte buffer, decode complete events only, 256KB cap.
 - Router: compression cheapest, security strongest, fallback on failures/context.
 - CLI runner: approved only, argv+stdin, no shell.
-- Anthropic: tool_use -> ToolCall, 30s timeout.
-- OpenAI-compat: base URL+model switch; strict JSON.
-- Provider: same `ChatResponse`, normalized errors.
+- Providers: same `ChatResponse`, normalized errors; strict JSON.
 - Tool output cap 120 lines; compress verbatim/fact-scored; context priority rules>state>code>recent>old.
 - Budget chars/4, 90% summary-only, 100% hard stop; types private fields.
 - HTTP via curl no shell https-only; JSON strict; one redacting `Error` enum.
