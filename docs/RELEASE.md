@@ -1,24 +1,24 @@
-# Release candidate 0.2.0 — SUPERSEDED by step 91 fixes, rebuild in step 92
+# Final release candidate 0.2.0 — verified, not tagged or published
 
 **Release candidate verified, not tagged or published.**
-Adversarial retest (91) and final audit (92) still pending.
+Adversarial retest (91) and final audit (92) complete; see docs/FINAL_AUDIT.md. This RELEASE/STATE update is a docs-only descendant of the candidate, not the candidate itself.
 No GitHub Release and no crates.io publish in this step.
 Platform actually built and smoked: **Linux x86_64 only**; no
 other platform support is claimed.
 
-- Candidate commit: `64ec8fabaaa267a3b6cfc0e4d889cba91af4f730`
+- Candidate commit: `03cdf9c0b2e0ec8ba0fc11214637790580c660c8`
   (local HEAD, origin/main, and clean-clone HEAD identical;
   clone `--no-tags --single-branch --branch main`, clean status
   before and after verification)
 - Version: 0.2.0
 - rustc 1.100.1, cargo 1.100.1
-- Test count in clean clone: **315 passed**
+- Test count in clean clone: **327 passed**
 - Bench headline: synthetic seeded repetitive fixture,
   36204 to 370 estimated tokens (estimated tokens only, not
   provider billing, not expected real-world savings)
-- Artifact: `agentic-loop-0.2.0-linux-x86_64.tar.gz`, 752028 bytes
-- Artifact SHA-256: `a5938d7004246ff3f0ffaeb1b6499320992bafad1dc2cac88943cfbea4952a11`
-- Package file count: 115 (`cargo package --list`)
+- Artifact: `agentic-loop-0.2.0-linux-x86_64.tar.gz`, 752482 bytes
+- Artifact SHA-256: `3041e4c35a3a54b9f5fe61ef06cc291fc76f5bea35100ffa28f540e3f0d561f2`
+- Package file count: 118 (`cargo package --list`)
 - Second fresh clone + build with path remapping: binary
   SHA-256 identical, artifact SHA-256 identical —
   bit-for-bit reproducible on this platform/toolchain.
@@ -78,4 +78,4 @@ and `.gitignore` covers `.agentic/` and `.env`.
 - System curl dependency for provider/web HTTPS.
 - When login is not configured, loopback dashboard is open to
   local processes.
-- Not tagged or published; steps 91–92 pending.
+- Not tagged or published; owner decisions pending (license, live/vendor smoke, Windows, tag/publish authorization).
