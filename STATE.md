@@ -1,7 +1,7 @@
 # STATE
 
 ## Completed step
-66 — SSRF tests. Inputs: injection tests, web, `STATE.md`, DONE 65 -> NEXT 66.
+67 — `src/limits.rs`. Inputs: SSRF, server, loop, `STATE.md`, DONE 66 -> NEXT 67.
 
 ## Progress ledger
 - 01 `docs/SPEC.md` `e240aa7`.
@@ -69,21 +69,22 @@
 - 63 `src/redact.rs` `d437098`.
 - 64 `tests/traversal.rs` `70d8f12`.
 - 65 `tests/command_injection.rs` `78ea727`.
-- 66 `tests/ssrf.rs` + web fixes, 158 tests pass.
+- 66 `tests/ssrf.rs` `ebf87e4`.
+- 67 `src/limits.rs` 108/240 lines, caps wired, 160 tests pass.
 
 ## Files changed
-- `tests/ssrf.rs` (new), `src/tools/web.rs`
+- `src/limits.rs` (new), server/loop/read, `src/lib.rs`
 - `STATE.md` (updated)
 
 ## Decisions
-- SSRF: redirects re-validated; ambiguous hosts fail closed.
+- Limits: one cap table; every limit has a named error.
 
 ## Gate evidence
-- `cargo fmt --check` clean, full suite 148+10 pass.
-- `cargo test ssrf` 3/3; public-to-private redirect blocked.
+- `cargo fmt --check` clean, full suite 150+10 pass.
+- `cargo test limits` passes; 31st iteration IterationLimit.
 
 ## Known risks
 - ARCH stale.
 
 ## Next step
-67 — Next chained prompt (do not start until prompt 67 is given).
+68 — Next chained prompt (do not start until prompt 68 is given).

@@ -22,7 +22,7 @@ use crate::verifier::verify_step;
 
 // ============================ SETTINGS ============================
 // Hard cap on loop iterations, whatever the plan size.
-pub const MAX_ITERATIONS: usize = 30;
+pub const MAX_ITERATIONS: usize = crate::limits::MAX_ITERATIONS;
 // Tokens kept when compressing the running log each iteration.
 pub const LOG_BUDGET_TOKENS: u64 = 500;
 // ==================================================================

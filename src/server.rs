@@ -15,8 +15,8 @@ use std::time::Duration;
 use crate::error::Result;
 
 // ============================ SETTINGS ============================
-pub const MAX_WORKERS: usize = 32;
-pub const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
+pub const MAX_WORKERS: usize = crate::limits::MAX_WORKERS;
+pub const MAX_BODY_BYTES: usize = crate::limits::MAX_REQUEST_BYTES;
 pub const TIMEOUT_SECS: u64 = 10;
 const MAX_HEADER_BYTES: usize = 16 * 1024;
 // ==================================================================

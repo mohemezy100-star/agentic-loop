@@ -31,6 +31,7 @@ pub mod http_headers;
 pub mod index;
 pub mod injection;
 pub mod json;
+pub mod limits;
 pub mod log;
 pub mod memory;
 pub mod planner;

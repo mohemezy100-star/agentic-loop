@@ -13,7 +13,7 @@ use crate::planner::Risk;
 use crate::tools::{check_path, Field, Kind, ToolSpec};
 
 // ============================ SETTINGS ============================
-pub const MAX_FILE_BYTES: u64 = 1024 * 1024;
+pub const MAX_FILE_BYTES: u64 = crate::limits::MAX_FILE_BYTES;
 pub const MAX_LINES: usize = 500;
 // ==================================================================
 
