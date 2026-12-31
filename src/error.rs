@@ -114,7 +114,7 @@ mod tests {
     fn messages_never_contain_secrets() {
         let error = Error::provider(
             "deepseek",
-            &format!(
+            format!(
                 "failed api_key={} sk-{}",
                 ["s3cr3t", "value"].join("-"),
                 ["abcdefghijklmnop", "0123456789"].join("")
