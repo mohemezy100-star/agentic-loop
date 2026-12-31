@@ -345,6 +345,40 @@ fn check_workspace(workspace: &Path, report: &mut Report) {
         .unwrap_or(false);
     if schema_ok {
         report.add(Level::Pass, "state/json", "schema version 1", "");
+        // Migration status, read-only: gate schema from stored
+        // evidence plus schema 1 backup file name only, never
+        // backup content.
+        let evidence = parsed
+            .as_ref()
+            .and_then(|root| root.get("gate_evidence"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let label = crate::persist::gate_schema_label(evidence);
+        let backups: Vec<String> = std::fs::read_dir(&agentic)
+            .map(|entries| {
+                entries
+                    .filter_map(|entry| entry.ok())
+                    .map(|entry| entry.file_name().to_string_lossy().to_string())
+                    .filter(|name| name.starts_with(crate::persist::SCHEMA1_BACKUP_PREFIX))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let backup_detail = if backups.is_empty() {
+            "schema1_backup=none".to_string()
+        } else {
+            format!("schema1_backup={}", backups.join(","))
+        };
+        let level = if label.starts_with('1') {
+            Level::Warn
+        } else {
+            Level::Pass
+        };
+        report.add(
+            level,
+            "state/migration",
+            &format!("gate_schema={label} {backup_detail}"),
+            "",
+        );
     } else {
         report.add(
             Level::Fail,

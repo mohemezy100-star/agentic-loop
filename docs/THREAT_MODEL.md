@@ -59,6 +59,22 @@ then remove or replace the stored value manually, because
 redacting the file does not undo exposure and editing memory
 text invalidates its hash.
 
+Schema 1 migration backup: before the first write that
+would overwrite a pre-0.4.0 flat gate-evidence record in
+`.agentic/state.json`, the exact original bytes are copied
+to `.agentic/state.json.schema1-backup-<unix>-<pid>-<seq>`
+(unique, never overwritten, 0600 on Unix); backup failure
+aborts the write with the original intact. Read-only
+operations create no backup and modify nothing. The
+migrated record is marked `legacy_unverified`, never PASS
+evidence, and no schema 2 evidence is fabricated. Backup
+files can contain the same sensitive state and must be
+protected like `state.json`. `doctor --scan-state` does not
+scan backup files (documented limit). Manual restore for
+downgrade: copy the backup over `.agentic/state.json` while
+the host is stopped; post-migration 0.4.0 gate records are
+not in the backup.
+
 Limits: pattern redaction is not a complete secret scanner.
 Unknown-format secrets, encoded values without a credential
 label, and splits that do not reach a known-prefix minimum

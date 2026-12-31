@@ -238,6 +238,36 @@ Migration: drop `command`, `exit_code`, `output_sha256`, and
 `"schema_version":2`. FAIL and BLOCKED also need 1+ evidence
 items plus specific `reason` and `next_action`.
 
+Stored state migration: the persist `version` in
+`.agentic/state.json` is 1 in both releases; a schema 1 gate
+record is the flat rendered evidence above. Read-only
+operations (load, doctor, scan, recall) never modify state
+files or create backups. Before the first write that would
+overwrite a schema 1 gate record, the exact original bytes
+are backed up inside `.agentic/` as
+`state.json.schema1-backup-<unix>-<pid>-<seq>` (unique, never
+overwriting an existing backup, 0600 on Unix through the
+private atomic write path); if backup creation fails the
+write aborts with the original intact. Normal schema 2
+writes and later writes create no backup. The migrated
+record is marked `legacy_unverified` and is never PASS
+evidence; no schema 2 kind/summary/reference is fabricated
+from the flat fields, which survive verbatim in the backup
+and in the marked record. Corrupt or unknown-version state
+fails closed and is never overwritten or backed up as
+schema 1. Doctor reports `gate_schema=...` and the backup
+file name only, never backup content.
+
+Downgrade to 0.3.2: stop the host, copy the backup over
+`.agentic/state.json` manually (for example
+`cp .agentic/state.json.schema1-backup-<...> .agentic/state.json`),
+then run 0.3.2; gate records written by 0.4.0 after migration
+are not in the backup and are lost on downgrade. Backup
+files can contain the same sensitive state as `state.json`
+and must be protected like it. `doctor --scan-state` does
+not scan backup files; that is a documented limit, so scan
+or remove backups manually if a secret may be stored there.
+
 ## Secret redaction
 
 One shared redactor (`src/redact.rs`, mask `[REDACTED]`) runs
