@@ -39,6 +39,23 @@ cargo build --release
 ./target/release/agentic-loop --version
 ```
 
+### Release artifacts
+
+Artifacts exist only after a version-tag workflow run and owner
+publication; until then this release is source-only as above.
+The release workflow (`.github/workflows/release.yml`) packages
+native builds only: `agentic-loop-0.4.0-x86_64-unknown-linux-gnu.tar.gz`
+(Ubuntu x86_64), `agentic-loop-0.4.0-x86_64-pc-windows-msvc.tar.gz`
+(Windows x86_64), and `agentic-loop-0.4.0-aarch64-apple-darwin.tar.gz`
+(macOS arm64). No Intel Mac or ARM Linux artifact is produced.
+Each archive contains the binary, `README.md`, and `LICENSE`,
+with a per-artifact `.sha256` file and a combined `SHA256SUMS`.
+Verify a download before running it, for example
+`sha256sum -c SHA256SUMS` next to the archive. Artifacts are
+unsigned; checksums detect corruption or mismatch, not publisher
+identity. A tag run creates only a draft GitHub pre-release;
+the owner reviews and publishes it manually.
+
 Generic MCP host (the only verified transport; see
 Compatibility below):
 
