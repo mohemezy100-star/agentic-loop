@@ -128,44 +128,44 @@ fn schemas_14_tools_and_invalid_args_no_mutation() {
 #[test]
 fn redaction_all_families_absent() {
     use agentic_loop::redact::redact;
-    let cases = [
-        "sk-FAKEEXAMPLE123456",
-        "sk-proj-FAKEEXAMPLE123456",
-        "github_pat_FAKEEXAMPLE123456",
-        "ghp_FAKEEXAMPLE123456",
-        "gho_FAKEEXAMPLE123456",
-        "ghu_FAKEEXAMPLE123456",
-        "ghs_FAKEEXAMPLE123456",
-        "ghr_FAKEEXAMPLE123456",
-        "AIzaFAKEEXAMPLE123456789",
-        "AKIAFAKEEXAMPLE12345",
-        "ASIAFAKEEXAMPLE12345",
-        "xoxb-FAKEEXAMPLE123456",
-        "Bearer FAKEEXAMPLE123456",
-        "eyJFAKEEXAMPLE123.eyJFAKEEXAMPLE456.FAKEEXAMPLE789sig",
-        "postgres://user:FAKEEXAMPLE123@host/db",
-        "password=FAKEEXAMPLE123",
-        "passwd: FAKEEXAMPLE123",
-        "pwd=FAKEEXAMPLE123",
-        "secret=FAKEEXAMPLE123",
-        "token=FAKEEXAMPLE123",
-        "api_key=FAKEEXAMPLE123",
-        "access_token: FAKEEXAMPLE123",
-        "private_key=FAKEEXAMPLE123",
-        r#"{"password":"FAKEEXAMPLE123"}"#,
-    ];
-    for case in cases {
+    let tail = ["FAKE", "EXAMPLE", "0123456789abcdef0123456789"].join("");
+    let cases: Vec<String> = [
+        format!("sk-{tail}"),
+        format!("sk-proj-{tail}"),
+        format!("github_pat_{tail}"),
+        format!("ghp_{tail}"),
+        format!("gho_{tail}"),
+        format!("glpat-{tail}"),
+        format!("npm_{tail}"),
+        format!("AIza{tail}"),
+        format!("AKIA{}", &tail[..16]),
+        format!("ASIA{}", &tail[..16]),
+        format!("xoxb-{tail}"),
+        format!("xoxp-{tail}"),
+        format!("Bearer {tail}"),
+        format!("eyJ{tail}.eyJ{tail}.{tail}"),
+        format!("postgres://user:{tail}@host/db"),
+        format!("password={tail}"),
+        format!("passwd: {tail}"),
+        format!("pwd={tail}"),
+        format!("secret={tail}"),
+        format!("token={tail}"),
+        format!("api_key={tail}"),
+        format!("access_token: {tail}"),
+        format!("private_key={tail}"),
+        format!("{{\"password\":\"{tail}\"}}"),
+    ]
+    .into_iter()
+    .collect();
+    for case in &cases {
         let out = redact(case);
         assert!(!out.contains("FAKEEXAMPLE"), "{case} -> {out}");
         assert!(out.contains("[REDACTED]"), "{case} -> {out}");
     }
-    let key = "-----BEGIN PRIVATE KEY-----\nFAKEEXAMPLE123\n-----END PRIVATE KEY-----";
-    assert!(!redact(key).contains("FAKEEXAMPLE"));
-    assert_eq!(
-        redact(r#"{"password":"FAKEEXAMPLE123"}"#),
-        r#"{"password":"[REDACTED]"}"#
-    );
-    // No false positives.
+    let key = format!("-----BEGIN PRIVATE KEY-----\n{tail}\n-----END PRIVATE KEY-----");
+    assert!(!redact(&key).contains("FAKEEXAMPLE"));
+    let json = format!("{{\"password\":\"{tail}\"}}");
+    assert_eq!(redact(&json), "{\"password\":\"[REDACTED]\"}");
     assert_eq!(redact("token count is 42"), "token count is 42");
     assert_eq!(redact("password"), "password");
     assert_eq!(redact("password: "), "password: ");

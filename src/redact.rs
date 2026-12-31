@@ -167,7 +167,16 @@ fn redact_assignments(text: &str) -> String {
                     {
                         j += 1;
                     }
-                    if j > value_start {
+                    let value = &text[value_start..j];
+                    // Bare token=: only credential-length,
+                    // non-numeric values; token_count etc. never
+                    // reach here (no separator after the key).
+                    // Idempotence: already-masked value stays.
+                    let already_masked = value == "[REDACTED" && j < text.len() && bytes[j] == b']';
+                    let token_ok = !already_masked
+                        && (key != "token"
+                            || (value.len() >= 12 && !value.chars().all(|c| c.is_ascii_digit())));
+                    if j > value_start && token_ok {
                         out.push_str(&text[i..value_start]);
                         out.push_str("[REDACTED]");
                         if let Some(q) = quote {
@@ -217,25 +226,27 @@ fn redact_url_credentials(text: &str) -> String {
 }
 
 fn redact_prefixed(text: &str) -> String {
-    const PREFIXES: [&str; 18] = [
-        "sk-proj-",
-        "glpat-",
-        "npm_",
-        "sk-",
-        "github_pat_",
-        "ghp_",
-        "gho_",
-        "ghu_",
-        "ghs_",
-        "ghr_",
-        "AIza",
-        "AKIA",
-        "ASIA",
-        "xoxb-",
-        "xoxp-",
-        "xoxa-",
-        "xoxr-",
-        "xoxs-",
+    // (prefix, minimum total token length) thresholds prevent
+    // redacting short normal words that share a prefix.
+    const PREFIXES: [(&str, usize); 18] = [
+        ("sk-proj-", 28),
+        ("github_pat_", 30),
+        ("glpat-", 26),
+        ("npm_", 20),
+        ("sk-", 23),
+        ("ghp_", 40),
+        ("gho_", 40),
+        ("ghu_", 40),
+        ("ghs_", 40),
+        ("ghr_", 40),
+        ("AIza", 35),
+        ("AKIA", 20),
+        ("ASIA", 20),
+        ("xoxb-", 20),
+        ("xoxp-", 20),
+        ("xoxa-", 20),
+        ("xoxr-", 20),
+        ("xoxs-", 20),
     ];
     let mut out = String::with_capacity(text.len());
     let mut after_bearer = false;
@@ -256,13 +267,13 @@ fn redact_prefixed(text: &str) -> String {
             continue;
         }
         let mut replaced = None;
-        for prefix in PREFIXES {
+        for (prefix, min_len) in PREFIXES {
             if let Some(pos) = token.find(prefix) {
                 let tail = &token[pos..];
                 let secret_len = tail
                     .find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')))
                     .unwrap_or(tail.len());
-                if secret_len > prefix.len() + 4 {
+                if secret_len >= min_len {
                     replaced = Some(format!(
                         "{}[REDACTED]{}",
                         &token[..pos],

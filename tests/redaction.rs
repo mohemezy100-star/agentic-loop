@@ -9,7 +9,7 @@ use agentic_loop::redact::redact;
 static N: AtomicUsize = AtomicUsize::new(0);
 
 fn fake(label: &str) -> String {
-    ["FAKE", label, "VALUE", "0123456789abcdef"].join("-")
+    ["FAKE", label, "VALUE", "0123456789abcdef0123456789abcdef"].join("-")
 }
 
 fn workspace(tag: &str) -> PathBuf {
@@ -58,7 +58,7 @@ fn shared_redactor_masks_every_fake_form() {
     for secret in secret_texts() {
         let masked = redact(&secret);
         assert!(masked.contains("[REDACTED]"), "{secret} -> {masked}");
-        for part in ["FAKE", "0123456789abcdef"] {
+        for part in ["FAKE", "0123456789abcdef0123456789abcdef"] {
             assert!(!masked.contains(part), "{secret} -> {masked}");
         }
     }
@@ -257,5 +257,102 @@ fn concurrent_gate_writers_lose_no_attempts() {
     }
     let local = std::fs::read_to_string(dir.join(".agentic/state.json")).expect("state.json");
     assert!(local.contains("\"gate_attempts\":3"), "{local}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn thresholds_false_positives_and_idempotence() {
+    // Short prefix lookalikes preserved.
+    for text in ["sk-short", "ghp_short", "AKIA123", "xoxb-1", "glpat-x"] {
+        assert_eq!(redact(text), text, "{text}");
+    }
+    // Identifiers and prose preserved, Arabic and English.
+    for text in [
+        "token_count = 42",
+        "secret_count: 3",
+        "secret_redaction enabled",
+        "token = 123456789012345",
+        "token = short",
+        "the password policy mentions secret rotation",
+        "كلمة السر والتوكن مذكورة في النص فقط",
+        "sha256: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "git_head 0123456789abcdef0123456789abcdef01234567",
+        "id 123e4567-e89b-12d3-a456-426614174000",
+        "path src/redact.rs and docs/THREAT_MODEL.md",
+    ] {
+        assert_eq!(redact(text), text, "{text}");
+    }
+    // Idempotent.
+    let secret = format!("api_key={}", fake("IDEMPOTENT"));
+    let once = redact(&secret);
+    assert_eq!(redact(&once), once);
+    // Arabic around a secret: no panic, no corruption, no fragments.
+    let value = fake("ARABIC");
+    let text = format!("قبل السر api_key={value} بعد السر");
+    let out = redact(&text);
+    assert!(out.starts_with("قبل السر"), "{out}");
+    assert!(out.ends_with("بعد السر"), "{out}");
+    assert!(!out.contains(&value[..8]), "{out}");
+    assert!(!out.contains(&value[value.len() - 8..]), "{out}");
+    // Unterminated private key block.
+    let key = format!("-----BEGIN PRIVATE KEY-----\n{}", fake("UNTERMINATED"));
+    assert!(!redact(&key).contains("FAKE"));
+    // Quoted YAML/TOML/JSON assignment forms.
+    for text in [
+        format!("api-key: \"{}\"", fake("YAML")),
+        format!("client_secret = '{}'", fake("TOML")),
+        format!("{{\"access_token\":\"{}\"}}", fake("JSON")),
+        format!("auth_token={}", fake("ENV")),
+        format!("apikey: {}", fake("YAML2")),
+    ] {
+        let out = redact(&text);
+        assert!(!out.contains("FAKE"), "{text} -> {out}");
+        assert!(out.contains("[REDACTED]"), "{text} -> {out}");
+    }
+}
+
+#[test]
+fn every_path_redacts_and_large_input() {
+    // Doctor and install outputs pass the shared redactor.
+    let dir = workspace("paths");
+    let (_, report) = agentic_loop::doctor::run(
+        &dir,
+        &agentic_loop::doctor::Options {
+            host: Some("generic".into()),
+            config: None,
+            workspace: None,
+        },
+    );
+    assert!(!report.contains("FAKE"), "{report}");
+    let (code, stdout, stderr) =
+        agentic_loop::install::render(&["codex".into(), "--print".into()], None);
+    assert_eq!(code, 0);
+    assert!(!stdout.contains("FAKE") && !stderr.contains("FAKE"));
+    // Tool output, compression, gate, handoff surfaces via run().
+    let secret = fake("PATHS");
+    for (command, body) in [
+        (
+            "tool-output",
+            args(vec![("text", text(&format!("log api_key={secret}")))]),
+        ),
+        (
+            "compress",
+            args(vec![
+                ("text", text(&format!("notes api_key={secret} end"))),
+                ("budget_tokens", Value::Number(50.0)),
+            ]),
+        ),
+    ] {
+        let (_, out) = run(command, &dir, &body);
+        assert!(!out.contains("FAKE"), "{command}: {out}");
+        assert!(!out.contains(&secret[..8]), "{command}: {out}");
+    }
+    // 1 MB synthetic input completes (no wall-clock assertion).
+    let chunk = format!("line api_key={} normal text token_count=1\n", fake("BIG"));
+    let big = chunk.repeat(1_000_000 / chunk.len() + 1);
+    assert!(big.len() >= 1_000_000);
+    let out = redact(&big);
+    assert!(!out.contains("FAKE"));
+    assert!(out.contains("token_count=1"));
     let _ = std::fs::remove_dir_all(&dir);
 }

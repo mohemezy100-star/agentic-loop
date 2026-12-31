@@ -742,5 +742,6 @@ pub fn run(workspace: &Path, options: &Options) -> (i32, String) {
             }
         }
     }
-    report.render()
+    let (code, text) = report.render();
+    (code, crate::redact::redact(&text))
 }

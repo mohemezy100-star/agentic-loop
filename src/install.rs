@@ -58,6 +58,15 @@ pub fn config_block(host: &str, binary: &str) -> Option<String> {
 
 /// Pure renderer: returns (exit code, stdout, stderr).
 pub fn render(args: &[String], executable: Option<&Path>) -> (i32, String, String) {
+    let (code, stdout, stderr) = render_inner(args, executable);
+    (
+        code,
+        crate::redact::redact(&stdout),
+        crate::redact::redact(&stderr),
+    )
+}
+
+fn render_inner(args: &[String], executable: Option<&Path>) -> (i32, String, String) {
     match args {
         [flag] if flag == "--list" => {
             let mut stdout = String::new();

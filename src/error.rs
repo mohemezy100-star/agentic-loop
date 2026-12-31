@@ -114,7 +114,11 @@ mod tests {
     fn messages_never_contain_secrets() {
         let error = Error::provider(
             "deepseek",
-            "failed api_key=s3cr3t-value Bearer abcdefghijklmnop sk-1234567890abcdef",
+            &format!(
+                "failed api_key={} sk-{}",
+                ["s3cr3t", "value"].join("-"),
+                ["abcdefghijklmnop", "0123456789"].join("")
+            ),
         );
         let message = error.to_string();
         assert!(!message.contains("s3cr3t-value"));

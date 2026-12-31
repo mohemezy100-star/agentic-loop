@@ -15,3 +15,24 @@ Gate records are asserted_by_host, not proof.
 | sha256 | gate binding | integrity only, not authentication | sha256_known_answers |
 | json/limits | oversized input | size caps | adversarial tests |
 | compress/context/skeleton/index/rag/prompt/tool_output/budget | untrusted text | no execution, bounded output | contract test minimal calls |
+
+## Secret redaction limits
+
+One shared redactor (`src/redact.rs`, mask `[REDACTED]`) runs
+before persistence and display on tool output, compression,
+memory, state, gate evidence, handoff, doctor, install,
+errors, and stderr. Covered: Authorization Bearer/Basic and
+other credential headers, URL credentials, private-key blocks
+(including unterminated), JWT shape, assignments for
+api_key/apikey/api-key/access_token/auth_token/client_secret/
+secret/password/passwd/private_key in env/JSON/TOML/YAML forms,
+bare `token=` only for non-numeric values of 12+ chars, and
+known prefixes with minimum total lengths (sk- 23, sk-proj- 28,
+ghp_/gho_ 40, github_pat_ 30, AKIA/ASIA 20, xoxb-/xoxp- 20,
+AIza 35, glpat- 26). Labeled sha256 values, 40-char git heads,
+UUIDs, paths, identifiers such as token_count, and prose
+mentioning token/secret/password are preserved.
+
+Limits: pattern redaction is not a complete secret scanner.
+Encoded, split, unknown-format, or previously stored secrets
+may not be detected. No entropy-only detection is used.

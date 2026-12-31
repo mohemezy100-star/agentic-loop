@@ -198,3 +198,24 @@ Migration: drop `command`, `exit_code`, `output_sha256`, and
 `kind` and a workspace-relative `reference` file; add
 `"schema_version":2`. FAIL and BLOCKED also need 1+ evidence
 items plus specific `reason` and `next_action`.
+
+## Secret redaction
+
+One shared redactor (`src/redact.rs`, mask `[REDACTED]`) runs
+before persistence and display on tool output, compression,
+memory, state, gate evidence, handoff, doctor, install,
+errors, and stderr. Covered: Authorization Bearer/Basic and
+other credential headers, URL credentials, private-key blocks
+(including unterminated), JWT shape, assignments for
+api_key/apikey/api-key/access_token/auth_token/client_secret/
+secret/password/passwd/private_key in env/JSON/TOML/YAML forms,
+bare `token=` only for non-numeric values of 12+ chars, and
+known prefixes with minimum total lengths (sk- 23, sk-proj- 28,
+ghp_/gho_ 40, github_pat_ 30, AKIA/ASIA 20, xoxb-/xoxp- 20,
+AIza 35, glpat- 26). Labeled sha256 values, 40-char git heads,
+UUIDs, paths, identifiers such as token_count, and prose
+mentioning token/secret/password are preserved.
+
+Limits: pattern redaction is not a complete secret scanner.
+Encoded, split, unknown-format, or previously stored secrets
+may not be detected. No entropy-only detection is used.

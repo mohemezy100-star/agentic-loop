@@ -38,7 +38,7 @@ fn main() {
                 }
             };
             if !rest.is_empty() {
-                eprintln!("unknown invocation: {}. agentic-loop works only inside an MCP host agent; use --help or --version for diagnostics.", rest.join(" "));
+                eprintln!("unknown invocation: {}. agentic-loop works only inside an MCP host agent; use --help or --version for diagnostics.", agentic_loop::redact::redact(&rest.join(" ")));
                 std::process::exit(2);
             }
             let workspace = pinned_workspace(workspace_arg);
@@ -77,7 +77,7 @@ fn main() {
             println!("agentic-loop {}", env!("CARGO_PKG_VERSION"));
         }
         Some(other) => {
-            eprintln!("unknown invocation: {other}. agentic-loop works only inside an MCP host agent; use --help or --version for diagnostics.");
+            eprintln!("unknown invocation: {}. agentic-loop works only inside an MCP host agent; use --help or --version for diagnostics.", agentic_loop::redact::redact(other));
             std::process::exit(2);
         }
     }
