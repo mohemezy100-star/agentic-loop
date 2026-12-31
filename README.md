@@ -169,6 +169,18 @@ expected real-world savings. Gate records are asserted_by_host,
 never verified execution. Publish BLOCKED only by owner
 tag/publish authorization.
 
+Concurrency: writes take a cross-process lock file
+(`.agentic/.agentic-write.lock`) held only around bounded
+load-modify-save work. A lock older than 300 seconds is
+treated as stale (crashed holder) and recovered; a fresh or
+future-dated lock is never stolen and callers fail closed
+after a bounded spin. Clock skew shifts recovery: a clock
+behind delays it, a clock ahead by more than the threshold
+could misjudge a live lock. This is not perfect locking:
+std-only file operations leave a residual race (see
+docs/THREAT_MODEL.md), so the workspace must not be writable
+by untrusted processes.
+
 License: MIT (see LICENSE). Publish BLOCKED only by owner tag/publish authorization.
 
 ## Breaking change in 0.4.0: gate evidence schema 2

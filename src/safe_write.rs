@@ -123,38 +123,415 @@ pub fn append_checked(workspace: &Path, target: &Path, line: &str) -> Result<()>
         .map_err(Error::from)
 }
 
+/// Stale-lock recovery threshold.
+///
+/// The lock is held only around bounded local load-modify-save
+/// work (state capped at 1 MiB, one memory append after a local
+/// scan, plus fsync); it is never held across a host call, a
+/// session, or any unbounded operation. Even a pathological
+/// scan/fsync stall completes in seconds, so 300 s is at least
+/// ten times a generous 30 s longest-realistic hold bound.
+pub const STALE_LOCK_THRESHOLD: std::time::Duration = std::time::Duration::from_secs(300);
+
+static LOCK_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// Cross-process write lock: exclusive lock file, bounded spin.
-/// Held only around load-modify-save; removed on drop. A crashed
-/// holder leaves a stale lock that fails closed after the spin.
+/// Held only around load-modify-save; removed on drop only when
+/// the file still carries this guard's ownership token. A lock
+/// older than `STALE_LOCK_THRESHOLD` (crashed holder) is
+/// recovered; a fresh or future-dated lock is never stolen.
 pub struct WriteLock {
     path: PathBuf,
+    token: String,
 }
 
 impl Drop for WriteLock {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
+        // Delete only our own lock: never a replacement lock,
+        // never through a symlink. Residual check-then-remove
+        // race is documented in docs/THREAT_MODEL.md.
+        let Ok(meta) = std::fs::symlink_metadata(&self.path) else {
+            return;
+        };
+        if !meta.file_type().is_file() {
+            return;
+        }
+        if let Ok(content) = std::fs::read_to_string(&self.path) {
+            if lock_field(&content, "token") == Some(self.token.as_str()) {
+                let _ = std::fs::remove_file(&self.path);
+            }
+        }
+    }
+}
+
+fn lock_field<'a>(content: &'a str, key: &str) -> Option<&'a str> {
+    content.lines().find_map(|line| {
+        let (name, value) = line.split_once('=')?;
+        (name == key && !value.is_empty()).then_some(value)
+    })
+}
+
+fn new_token(now: std::time::SystemTime) -> String {
+    let nanos = now
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let seq = LOCK_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("{}-{nanos}-{seq}", std::process::id())
+}
+
+/// Create the lock file exclusively and write ownership record.
+/// `AlreadyExists` is returned as-is for the caller to classify.
+fn try_create_lock(
+    path: &Path,
+    token: &str,
+    now: std::time::SystemTime,
+) -> std::io::Result<WriteLock> {
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?;
+    let created = now
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let body = format!(
+        "token={token}\npid={}\ncreated_unix={created}\n",
+        std::process::id()
+    );
+    if let Err(e) = file
+        .write_all(body.as_bytes())
+        .and_then(|()| file.sync_all())
+    {
+        // We just created this file exclusively; removing it
+        // cannot delete another owner's lock.
+        let _ = std::fs::remove_file(path);
+        return Err(e);
+    }
+    Ok(WriteLock {
+        path: path.to_path_buf(),
+        token: token.to_string(),
+    })
+}
+
+/// Point-in-time view of an existing lock path. A symlinked lock
+/// is never read through: only the link itself is inspected.
+struct LockSnapshot {
+    is_symlink: bool,
+    content: Option<String>,
+    link_target: Option<PathBuf>,
+    modified: std::time::SystemTime,
+}
+
+fn inspect_lock(path: &Path) -> Option<LockSnapshot> {
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    let modified = meta.modified().ok()?;
+    if meta.file_type().is_symlink() {
+        return Some(LockSnapshot {
+            is_symlink: true,
+            content: None,
+            link_target: std::fs::read_link(path).ok(),
+            modified,
+        });
+    }
+    if !meta.file_type().is_file() {
+        // Non-regular lock path: treat as fresh, fail closed.
+        return Some(LockSnapshot {
+            is_symlink: false,
+            content: None,
+            link_target: None,
+            modified: std::time::SystemTime::now(),
+        });
+    }
+    Some(LockSnapshot {
+        is_symlink: false,
+        // Unreadable content is unparseable: age by mtime only.
+        content: std::fs::read_to_string(path).ok(),
+        link_target: None,
+        modified,
+    })
+}
+
+/// Stale only when every known timestamp is older than the
+/// threshold. Future-dated locks (clock skew) are respected.
+/// Empty/old-format/corrupt content ages by modification time.
+fn lock_is_stale(
+    snap: &LockSnapshot,
+    now: std::time::SystemTime,
+    threshold: std::time::Duration,
+) -> bool {
+    if snap.modified > now {
+        return false;
+    }
+    let mut newest = snap.modified;
+    if let Some(created) = snap
+        .content
+        .as_deref()
+        .and_then(|c| lock_field(c, "created_unix"))
+        .and_then(|v| v.parse::<u64>().ok())
+        .map(|secs| std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs))
+    {
+        if created > now {
+            return false;
+        }
+        newest = newest.max(created);
+    }
+    now.duration_since(newest)
+        .map(|age| age > threshold)
+        .unwrap_or(false)
+}
+
+fn same_lock(a: &LockSnapshot, b: &LockSnapshot) -> bool {
+    a.is_symlink == b.is_symlink
+        && a.content == b.content
+        && a.link_target == b.link_target
+        && a.modified == b.modified
+}
+
+/// Recover a stale lock. Renaming the stale file to a unique
+/// recovery path is the single-winner step: only one process
+/// can rename it away. The loser retries creation exactly once
+/// and then fails closed. The renamed file is verified against
+/// the inspected snapshot before deletion, so a fresh
+/// replacement lock displaced by the rename is restored, not
+/// deleted (residual window documented in THREAT_MODEL).
+fn recover_stale_lock(
+    path: &Path,
+    snap: &LockSnapshot,
+    token: &str,
+    now: std::time::SystemTime,
+) -> Result<WriteLock> {
+    let recovery = path.with_file_name(format!(".agentic-write.lock.recovery-{token}"));
+    if std::fs::rename(path, &recovery).is_err() {
+        // Another process recovered or released first.
+        return match try_create_lock(path, token, now) {
+            Ok(guard) => Ok(guard),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                Err(Error::Blocked("write lock held by another process".into()))
+            }
+            Err(e) => Err(e.into()),
+        };
+    }
+    let verified = inspect_lock(&recovery)
+        .map(|moved| same_lock(snap, &moved))
+        .unwrap_or(false);
+    if !verified {
+        // We displaced a different (live) lock. Restore it if
+        // the lock path is still free; never delete it.
+        if std::fs::symlink_metadata(path).is_err() {
+            let _ = std::fs::rename(&recovery, path);
+        }
+        return Err(Error::Blocked("write lock held by another process".into()));
+    }
+    // Verified stale: removing the recovery path removes the
+    // stale file itself, or only the link for a symlinked lock.
+    std::fs::remove_file(&recovery).map_err(Error::from)?;
+    match try_create_lock(path, token, now) {
+        Ok(guard) => Ok(guard),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            Err(Error::Blocked("write lock held by another process".into()))
+        }
+        Err(e) => Err(e.into()),
     }
 }
 
 pub fn acquire_lock(workspace: &Path, dir: &Path) -> Result<WriteLock> {
+    acquire_lock_with(
+        workspace,
+        dir,
+        STALE_LOCK_THRESHOLD,
+        std::time::SystemTime::now(),
+        200,
+    )
+}
+
+/// Internal seam: production passes `STALE_LOCK_THRESHOLD`,
+/// the current time, and the bounded 200 x 10 ms spin; tests
+/// pass a fixed `now` so staleness is deterministic without
+/// sleeping for the real threshold.
+fn acquire_lock_with(
+    workspace: &Path,
+    dir: &Path,
+    threshold: std::time::Duration,
+    now: std::time::SystemTime,
+    spin_attempts: u32,
+) -> Result<WriteLock> {
     let root = workspace.canonicalize().map_err(Error::from)?;
     std::fs::create_dir_all(dir).map_err(Error::from)?;
     if dir.is_symlink() || !dir.canonicalize().map_err(Error::from)?.starts_with(&root) {
         return Err(Error::Denied("lock path escapes workspace".into()));
     }
     let path = dir.join(".agentic-write.lock");
-    for _ in 0..200 {
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-        {
-            Ok(_) => return Ok(WriteLock { path }),
+    let token = new_token(now);
+    for _ in 0..spin_attempts.max(1) {
+        match try_create_lock(&path, &token, now) {
+            Ok(guard) => return Ok(guard),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                std::thread::sleep(std::time::Duration::from_millis(10));
+                match inspect_lock(&path) {
+                    // Vanished between create and inspect: retry.
+                    None => continue,
+                    Some(snap) if lock_is_stale(&snap, now, threshold) => {
+                        return recover_stale_lock(&path, &snap, &token, now);
+                    }
+                    Some(_) => {
+                        std::thread::sleep(std::time::Duration::from_millis(10));
+                    }
+                }
             }
             Err(e) => return Err(e.into()),
         }
     }
     Err(Error::Blocked("write lock held by another process".into()))
+}
+
+#[cfg(test)]
+mod lock_tests {
+    use super::*;
+
+    fn fixture(name: &str) -> (PathBuf, PathBuf) {
+        let seq = LOCK_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let ws = std::env::temp_dir().join(format!(
+            "agentic-lock-test-{}-{name}-{seq}",
+            std::process::id()
+        ));
+        let dir = ws.join(".agentic");
+        std::fs::create_dir_all(&dir).unwrap();
+        (ws, dir)
+    }
+
+    fn acquire_at(ws: &Path, dir: &Path, now: std::time::SystemTime) -> Result<WriteLock> {
+        acquire_lock_with(ws, dir, STALE_LOCK_THRESHOLD, now, 3)
+    }
+
+    fn later(secs: u64) -> std::time::SystemTime {
+        std::time::SystemTime::now() + std::time::Duration::from_secs(secs)
+    }
+
+    #[test]
+    fn fresh_lock_respected_and_unchanged() {
+        let (ws, dir) = fixture("fresh");
+        let guard = acquire_at(&ws, &dir, std::time::SystemTime::now()).unwrap();
+        let path = dir.join(".agentic-write.lock");
+        let before = std::fs::read_to_string(&path).unwrap();
+        assert!(before.contains(&format!("pid={}", std::process::id())));
+        assert!(acquire_at(&ws, &dir, std::time::SystemTime::now()).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+        drop(guard);
+        assert!(!path.exists());
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn stale_empty_lock_recovered_with_new_token() {
+        let (ws, dir) = fixture("stale");
+        let path = dir.join(".agentic-write.lock");
+        std::fs::write(&path, "").unwrap(); // old-format lock
+        let guard = acquire_at(&ws, &dir, later(301)).unwrap();
+        let content = std::fs::read_to_string(&path).unwrap();
+        assert!(lock_field(&content, "token").is_some());
+        assert!(lock_field(&content, "created_unix").is_some());
+        drop(guard);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn corrupt_stale_lock_recovered() {
+        let (ws, dir) = fixture("corrupt-stale");
+        let path = dir.join(".agentic-write.lock");
+        std::fs::write(&path, "not a lock record\n").unwrap();
+        let guard = acquire_at(&ws, &dir, later(3600)).unwrap();
+        assert!(lock_field(&std::fs::read_to_string(&path).unwrap(), "token").is_some());
+        drop(guard);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn corrupt_fresh_lock_respected() {
+        let (ws, dir) = fixture("corrupt-fresh");
+        let path = dir.join(".agentic-write.lock");
+        std::fs::write(&path, "not a lock record\n").unwrap();
+        assert!(acquire_at(&ws, &dir, std::time::SystemTime::now()).is_err());
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "not a lock record\n"
+        );
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn future_dated_lock_respected() {
+        let (ws, dir) = fixture("future");
+        let path = dir.join(".agentic-write.lock");
+        let future = later(3600)
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let body = format!("token=other\npid=1\ncreated_unix={future}\n");
+        std::fs::write(&path, &body).unwrap();
+        // Even far past the threshold by mtime, the future
+        // creation time keeps the lock respected.
+        assert!(acquire_at(&ws, &dir, later(301)).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), body);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn symlinked_stale_lock_target_unchanged() {
+        let (ws, dir) = fixture("symlink");
+        let path = dir.join(".agentic-write.lock");
+        let target = ws.join("target.txt");
+        std::fs::write(&target, "precious\n").unwrap();
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&target, &path).unwrap();
+            let guard = acquire_at(&ws, &dir, later(3600)).unwrap();
+            assert_eq!(std::fs::read_to_string(&target).unwrap(), "precious\n");
+            assert!(!path.is_symlink());
+            drop(guard);
+            assert_eq!(std::fs::read_to_string(&target).unwrap(), "precious\n");
+        }
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn guard_release_keeps_replacement_lock() {
+        let (ws, dir) = fixture("replacement");
+        let guard = acquire_at(&ws, &dir, std::time::SystemTime::now()).unwrap();
+        let path = dir.join(".agentic-write.lock");
+        std::fs::remove_file(&path).unwrap();
+        std::fs::write(&path, "token=someone-else\npid=1\ncreated_unix=1\n").unwrap();
+        drop(guard);
+        assert_eq!(
+            lock_field(&std::fs::read_to_string(&path).unwrap(), "token"),
+            Some("someone-else")
+        );
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn concurrent_stale_recovery_exactly_one_winner() {
+        let (ws, dir) = fixture("concurrent");
+        let path = dir.join(".agentic-write.lock");
+        std::fs::write(&path, "").unwrap();
+        let now = later(3600);
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut handles = Vec::new();
+        for _ in 0..8 {
+            let (ws, dir, tx) = (ws.clone(), dir.clone(), tx.clone());
+            handles.push(std::thread::spawn(move || {
+                let result = acquire_lock_with(&ws, &dir, STALE_LOCK_THRESHOLD, now, 5);
+                let _ = tx.send(result);
+            }));
+        }
+        drop(tx);
+        // Guards stay alive in the channel until all contenders
+        // report, so no second acquisition can slip in.
+        let results: Vec<Result<WriteLock>> = rx.iter().collect();
+        for handle in handles {
+            handle.join().unwrap();
+        }
+        assert_eq!(results.iter().filter(|r| r.is_ok()).count(), 1);
+        drop(results);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
 }

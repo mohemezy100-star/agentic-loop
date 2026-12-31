@@ -9,7 +9,7 @@ Gate records are asserted_by_host, not proof.
 |---|---|---|---|
 | mcp | untrusted stdio frames | bounded framing, protocol check, initialize first | bounded_framing_cases, protocol_version_supported_only |
 | host_cli | tool arguments | schema validation, redaction on return | schema_contract_all_14_tools, structured_gate_evidence |
-| safe_write | workspace writes | symlink/escape refusal, exclusive temp+rename; residual TOCTOU documented | symlink_writes_refused |
+| safe_write | workspace writes | symlink/escape refusal, exclusive temp+rename, token-owned write lock with 300 s stale recovery; residual TOCTOU documented | symlink_writes_refused, lock_tests |
 | persist/memory | state files | redacted, gate evidence only in state.json | recorded_gate_enforcement |
 | error/redact | secret leakage | shared redactor all families | redaction_all_families_absent |
 | sha256 | gate binding | integrity only, not authentication | sha256_known_answers |
@@ -50,3 +50,33 @@ inside the workspace between check and open or rename may
 swap a path component. Std only provides no portable openat2
 or O_NOFOLLOW equivalent. The workspace must not be writable
 by untrusted processes.
+
+## Concurrency and stale-lock limits
+
+The write lock (`.agentic/.agentic-write.lock`) is created
+exclusively and carries an ownership token, pid, and creation
+time; pid is recorded for diagnosis only, never checked for
+liveness. It is held only around bounded load-modify-save
+work, never across a host call or session. A lock whose
+newest timestamp (creation time when parseable, else file
+modification time for empty/old-format/corrupt content) is
+older than 300 seconds is recovered as stale from a crashed
+holder. Fresh, corrupt-fresh, and future-dated locks fail
+closed and are left unchanged. Recovery renames the stale
+file to a unique path (single winner), verifies it is the
+inspected lock before deleting it, and retries creation
+exactly once. Release deletes the lock only when its token
+still matches the guard, and a symlinked lock path is never
+read, written, or deleted through: recovery removes only
+the link itself.
+
+Limits, not perfect locking: clock skew shifts the age
+judgment (a clock behind delays recovery and future-dated
+locks are respected; a clock ahead by more than the
+threshold could misjudge a live lock as stale). Std-only
+file locking cannot fully eliminate races: between inspect
+and rename a live replacement lock can be displaced and
+restored, and between release check and delete a swap is
+possible. A holder stalled longer than 300 seconds (for
+example a hung filesystem) can lose its lock. The workspace
+must not be writable by untrusted processes.
