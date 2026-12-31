@@ -281,8 +281,11 @@ least 10 KiB per category, 140160 bytes total), manifest with
 sha256 in `bench/corpus/MANIFEST.txt`. Fact retention: six
 key facts per category in `bench/corpus/FACTS.txt`, checked
 verbatim in the compressed output; extractive compression can
-drop semantic facts, and the retained count is published as
-measured, not tuned. Token estimator: estimated
+drop semantic facts. Scoring uses general signals only
+(severity, root cause, status codes, units, key=value,
+decisions and constraints in English and Arabic, rare
+tokens, near-duplicate penalties, diversity selection);
+no corpus-specific text is recognized. Token estimator: estimated
 internal tokens = ceil(chars/4), counting Unicode characters,
 not bytes; Arabic UTF-8 bytes are therefore not overcounted,
 but the estimate is not comparable to external tokenizers.
@@ -290,13 +293,13 @@ Production path: redact, then compress to 35%.
 
 | Category | Input bytes | Input tokens (est.) | Output bytes | Output tokens (est.) | Ratio | Facts retained |
 |---|---:|---:|---:|---:|---:|---:|
-| code | 21746 | 5437 | 7034 | 1759 | 0.3235 | 6/6 |
-| logs | 30718 | 7680 | 10329 | 2583 | 0.3363 | 3/6 |
-| documentation | 27323 | 6831 | 8928 | 2232 | 0.3267 | 5/6 |
-| chat | 23472 | 5868 | 7863 | 1966 | 0.3350 | 5/6 |
-| english | 17778 | 4445 | 5736 | 1434 | 0.3226 | 4/6 |
-| arabic | 19123 | 2645 | 6207 | 859 | 0.3248 | 5/6 |
-| total | 140160 | 32906 | 46097 | 10833 | 0.3292 | 28/36 |
+| code | 21746 | 5437 | 7077 | 1770 | 0.3255 | 6/6 |
+| logs | 30718 | 7680 | 10286 | 2572 | 0.3349 | 5/6 |
+| documentation | 27323 | 6831 | 9000 | 2250 | 0.3294 | 5/6 |
+| chat | 23472 | 5868 | 7890 | 1973 | 0.3362 | 5/6 |
+| english | 17778 | 4445 | 6096 | 1524 | 0.3429 | 5/6 |
+| arabic | 19123 | 2645 | 5977 | 828 | 0.3130 | 6/6 |
+| total | 140160 | 32906 | 46326 | 10917 | 0.3318 | 32/36 |
 
 Reproduce exactly:
 
@@ -308,11 +311,13 @@ cargo run --release --example repair_bench -- ./target/release/agentic-loop
 Superseded historical synthetic-corpus result (corpus_version
 1): 20235 input bytes, 4573 estimated internal tokens in,
 6491 output bytes, 1464 estimated internal tokens out, ratio
-0.3201, no fact-retention measurement. The larger
-corpus_version=2 ratio 0.3292 is worse (higher) than 0.3201;
-fact retention is newly measured at 28/36 and has no previous
-baseline. All numbers above are synthetic-corpus measurements
-with estimated internal tokens.
+0.3201, no fact-retention measurement. On the same
+corpus_version=2, the previous scoring retained 28/36 facts
+at ratio 0.3292; the current general scoring retains 32/36
+at ratio 0.3318, slightly worse (higher) by 0.0026, with no
+category retention below its previous value. All numbers
+above are synthetic-corpus measurements with estimated
+internal tokens.
 
 Startup timing is machine-specific and not a headline claim;
 the benchmark prints median/min/max over 21 runs (3 warmup)
