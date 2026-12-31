@@ -49,7 +49,15 @@ fn main() {
                 "agentic-loop {} Host-Only Edition",
                 env!("CARGO_PKG_VERSION")
             );
-            println!("\nWorks only inside MCP host agents as an MCP stdio server.\nNo arguments or --workspace PATH: MCP stdio (host-launched), workspace pinned by arg or AGENTIC_LOOP_WORKSPACE.\n--help/--version/doctor: diagnostics only.\ndoctor [--host codex|claude|deepseek|qoder|generic] [--config PATH] [--workspace PATH]: read-only checks, FAIL exits 1.");
+            println!("\nWorks only inside MCP host agents as an MCP stdio server.\nNo arguments or --workspace PATH: MCP stdio (host-launched), workspace pinned by arg or AGENTIC_LOOP_WORKSPACE.\n--help/--version/doctor: diagnostics only.\ndoctor [--host codex|claude|deepseek|qoder|generic] [--config PATH] [--workspace PATH]: read-only checks, FAIL exits 1.\ninstall --list | install <host> --print: print documented MCP config, writes nothing.");
+        }
+        Some("install") => {
+            let executable = std::env::current_exe().ok();
+            let (code, stdout, stderr) =
+                agentic_loop::install::render(&args[1..], executable.as_deref());
+            print!("{stdout}");
+            eprint!("{stderr}");
+            std::process::exit(code);
         }
         Some("doctor") => match agentic_loop::doctor::parse_args(&args[1..]) {
             Ok(options) => {

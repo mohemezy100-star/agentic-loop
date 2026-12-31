@@ -36,9 +36,11 @@ Named-host install guides, each UNVERIFIED with no snippet:
 `--help`, `--version`, and `doctor` are diagnostics only; they
 execute no tasks, open no server, and mutate no state. Every
 other invocation is rejected. MCP `initialize` must complete
-before any tool call. There is no install command: copy the
-host config example, use absolute binary and workspace paths,
-then verify with doctor.
+before any tool call. `agentic-loop install --list` lists hosts with status;
+`agentic-loop install <host> --print` prints the documented
+config to stdout (warnings on stderr) and writes nothing;
+`--write` is refused. Copy the printed config, use absolute
+binary and workspace paths, then verify with doctor.
 
 Workspace pinning: `--workspace PATH` or
 `AGENTIC_LOOP_WORKSPACE` pins the canonical workspace at
@@ -72,7 +74,7 @@ different host on the same pin is accepted.
 - Checks: workspace pin, binary/package version, Rust2021, 0 dependencies,
   workspace, `STATE.md` regular file (symlink FAILs),
   `.agentic/state.json` schema, MCP initialize and exactly
-  14 tools, host entry, empty args, no API-key env, command
+  14 tools, host entry, workspace pin, no API-key env, command
   exists and is executable, stale release binary warning.
 - Output: one `PASS`/`WARN`/`FAIL` line per check, with a
   fix hint on every WARN/FAIL; any FAIL exits 1, else 0.

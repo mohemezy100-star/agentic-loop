@@ -149,3 +149,32 @@ fn host_status_docs_match_doctor() {
         }
     }
 }
+
+#[test]
+fn printed_config_matches_install_guides() {
+    use agentic_loop::install::config_block;
+    let guides = [
+        ("codex", include_str!("../docs/install/codex.md")),
+        (
+            "claude-code",
+            include_str!("../docs/install/claude-code.md"),
+        ),
+        ("deepseek", include_str!("../docs/install/deepseek.md")),
+        ("qoder", include_str!("../docs/install/qoder.md")),
+        (
+            "generic-mcp",
+            include_str!("../docs/install/generic-mcp.md"),
+        ),
+    ];
+    for (host, guide) in guides {
+        let printed = config_block(host, "/absolute/path/to/agentic-loop").expect("config");
+        assert!(
+            guide.contains(printed.trim_end()),
+            "{host} guide drifted from printed config:\n{printed}"
+        );
+        assert!(
+            guide.contains(&format!("install {host} --print")),
+            "{host} guide missing print command"
+        );
+    }
+}

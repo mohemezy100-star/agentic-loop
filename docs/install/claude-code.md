@@ -6,8 +6,16 @@
 - Version evidence: `agentic-loop 0.3.2` from `--version`, observed 2026-12-31.
 - Host version evidence: none recorded; record the version the host itself reports.
 - Doctor evidence: repo doctor: claude/wrapper PASS, claude/entry FAIL (`.mcp.json` absent); no fresh Claude Code session evidence.
-- Snippet: none — UNVERIFIED host, no config snippet is presented as working.
+- Snippet: documented syntax only — UNVERIFIED host, not presented as working.
 - Caution: example file `agent/configs/claude-mcp.json` exists; host loading of `.mcp.json` is not verified here.
+
+## Print config
+
+Print it with `agentic-loop install claude-code --print` (writes nothing; UNVERIFIED warning on stderr), or copy manually:
+
+```json
+{"mcpServers":{"agentic-loop":{"command":"/absolute/path/to/agentic-loop","args":["--workspace","/absolute/path/to/workspace"]}}}
+```
 
 ## Paths
 
@@ -22,8 +30,8 @@
 1. Run `cargo build --release` in the project root.
 2. Run `./target/release/agentic-loop --version`; expect `agentic-loop 0.4.0`.
 3. Back up `.mcp.json` to a dated `.bak` copy if it exists.
-4. Edit the `agentic-loop` MCP entry only, with `command` set to the absolute binary path and empty args; preserve every other entry and setting.
-5. Confirm args are empty and no API-key env entries exist.
+4. Edit the `agentic-loop` MCP entry only, with `command` set to the absolute binary path and `--workspace` pinned to the absolute workspace path; preserve every other entry and setting.
+5. Confirm args pin the workspace and no API-key env entries exist.
 6. Confirm wrapper `CLAUDE.md` exists and is not a symlink.
 7. Run `./target/release/agentic-loop doctor --host claude`.
 8. Fix every FAIL by its hint; rerun doctor until 0 fail.

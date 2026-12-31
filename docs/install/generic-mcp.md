@@ -18,8 +18,10 @@
 
 ## Verified snippet
 
+Print it with `agentic-loop install generic-mcp --print` (writes nothing), or copy manually:
+
 ```json
-{"mcpServers":{"agentic-loop":{"command":"/absolute/path/to/agentic-loop","args":[]}}}
+{"mcpServers":{"agentic-loop":{"command":"/absolute/path/to/agentic-loop","args":["--workspace","/absolute/path/to/workspace"]}}}
 ```
 
 - Replace the placeholder with the absolute path to the built binary.
@@ -31,7 +33,7 @@
 2. Run `./target/release/agentic-loop --version`; expect `agentic-loop 0.4.0`.
 3. Back up the target config file to a dated `.bak` copy if it exists.
 4. Edit the `agentic-loop` MCP entry only, using the verified snippet shape.
-5. Confirm args are empty and no API-key env entries exist.
+5. Confirm args pin the workspace and no API-key env entries exist.
 6. Confirm wrapper `AGENTS.md` exists and is not a symlink.
 7. Run `./target/release/agentic-loop doctor --host generic`.
 8. Fix every FAIL by its hint; rerun doctor until 0 fail.

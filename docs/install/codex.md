@@ -6,8 +6,18 @@
 - Version evidence: `agentic-loop 0.3.2` from `--version`, observed 2026-12-31.
 - Host version evidence: none recorded; record the version the host itself reports.
 - Doctor evidence: repo doctor: codex/wrapper, codex/entry, codex/command PASS; no fresh Codex session tool evidence.
-- Snippet: none — UNVERIFIED host, no config snippet is presented as working.
+- Snippet: documented syntax only — UNVERIFIED host, not presented as working.
 - Caution: observed once: project config alone did not appear in the host MCP list; which config the host loads is unresolved.
+
+## Print config
+
+Print it with `agentic-loop install codex --print` (writes nothing; UNVERIFIED warning on stderr), or copy manually:
+
+```toml
+[mcp_servers.agentic-loop]
+command = "/absolute/path/to/agentic-loop"
+args = ["--workspace", "/absolute/path/to/workspace"]
+```
 
 ## Paths
 
@@ -22,8 +32,8 @@
 1. Run `cargo build --release` in the project root.
 2. Run `./target/release/agentic-loop --version`; expect `agentic-loop 0.4.0`.
 3. Back up `.codex/config.toml` to a dated `.bak` copy if it exists.
-4. Edit the `agentic-loop` MCP entry only, with `command` set to the absolute binary path and empty args; preserve every other entry and setting.
-5. Confirm args are empty and no API-key env entries exist.
+4. Edit the `agentic-loop` MCP entry only, with `command` set to the absolute binary path and `--workspace` pinned to the absolute workspace path; preserve every other entry and setting.
+5. Confirm args pin the workspace and no API-key env entries exist.
 6. Confirm wrapper `AGENTS.md` exists and is not a symlink.
 7. Run `./target/release/agentic-loop doctor --host codex`.
 8. Fix every FAIL by its hint; rerun doctor until 0 fail.

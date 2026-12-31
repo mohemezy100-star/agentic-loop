@@ -10,6 +10,9 @@
   verdict. Old flat fields `command`, `exit_code`,
   `output_sha256`, `git_head`, `summary` no longer pass.
 - Migration example: see README "Breaking change in 0.4.0".
+- Safe install command: `install --list` and
+  `install <host> --print` print documented config and write
+  nothing; `--write` is refused.
 - Host statuses unchanged: Codex, Claude Code, DeepSeek,
   Qoder UNVERIFIED; generic-MCP PASS (stdio transport).
 

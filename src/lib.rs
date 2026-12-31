@@ -11,6 +11,7 @@ pub mod examples;
 pub mod host_cli;
 pub mod index;
 pub mod injection;
+pub mod install;
 pub mod json;
 pub mod limits;
 pub mod mcp;
