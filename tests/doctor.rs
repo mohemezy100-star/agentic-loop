@@ -104,6 +104,7 @@ fn options(host: &str) -> Options {
         host: Some(host.to_string()),
         config: None,
         workspace: None,
+        scan_state: false,
     }
 }
 

@@ -33,8 +33,35 @@ AIza 35, glpat- 26). Labeled sha256 values, 40-char git heads,
 UUIDs, paths, identifiers such as token_count, and prose
 mentioning token/secret/password are preserved.
 
+Encoded values are covered only in labeled context: a
+secret-like assignment key, credential field, or Authorization
+header whose value is base64, base64url, or hex shaped (20+
+chars, letter+digit mix; hex 32+). Unlabeled base64 blobs,
+labeled sha256 values, git heads, and UUIDs are not flagged.
+Split secrets are covered when a known-prefix fragment is
+continued on the next line or through simple string
+concatenation and the joined length reaches the prefix
+minimum; both fragments mask as one finding. Short fragments
+and ordinary identifiers are not flagged.
+
+Previously stored secrets: `doctor --scan-state [--workspace
+PATH]` scans `.agentic/state.json` (1 MiB cap),
+`.agentic/memory.jsonl` (4 MiB cap), and `STATE.md` (1 MiB
+cap) with bounded reads through pinned containment; a symlink
+pointing outside the workspace is rejected, never scanned
+through. Output is per-file status (clean, findings, absent,
+error) plus finding counts by pattern category, never a
+secret value, fragment, or line content. Exit codes: 0 clean
+(absent files are not errors), 3 findings present, 1 usage or
+scan error (oversized, symlink escape, invalid UTF-8, IO).
+There is no auto-fix: rotate the exposed credential first,
+then remove or replace the stored value manually, because
+redacting the file does not undo exposure and editing memory
+text invalidates its hash.
+
 Limits: pattern redaction is not a complete secret scanner.
-Encoded, split, unknown-format, or previously stored secrets
+Unknown-format secrets, encoded values without a credential
+label, and splits that do not reach a known-prefix minimum
 may not be detected. No entropy-only detection is used.
 
 ## TOCTOU residual risk

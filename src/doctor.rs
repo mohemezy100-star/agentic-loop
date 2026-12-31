@@ -12,6 +12,14 @@ use crate::json::{self, Value};
 // ============================ SETTINGS ============================
 // Expected MCP tool count (src/mcp.rs TOOLS table).
 pub const EXPECTED_TOOLS: usize = 14;
+/// Scan cap for STATE.md: it is a <=700-estimated-token handoff
+/// by protocol, so 1 MiB (the state.json cap) is generous while
+/// keeping the scan read bounded.
+pub const MAX_STATE_MD_SCAN_BYTES: usize = 1024 * 1024;
+/// Exit code when a state scan finds secret-pattern findings:
+/// distinct from clean (0) and from usage/IO error (1, the
+/// existing doctor FAIL code).
+pub const SCAN_FINDINGS_EXIT: i32 = 3;
 // ==================================================================
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -19,6 +27,7 @@ pub struct Options {
     pub host: Option<String>,
     pub config: Option<PathBuf>,
     pub workspace: Option<PathBuf>,
+    pub scan_state: bool,
 }
 
 struct Host {
@@ -120,6 +129,10 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
                 options.workspace = Some(PathBuf::from(value));
                 i += 2;
             }
+            "--scan-state" => {
+                options.scan_state = true;
+                i += 1;
+            }
             "--config" => {
                 let value = args.get(i + 1).ok_or("--config needs a path")?;
                 options.config = Some(PathBuf::from(value));
@@ -130,6 +143,9 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
     }
     if options.config.is_some() && options.host.is_none() {
         return Err("--config needs --host".to_string());
+    }
+    if options.scan_state && (options.host.is_some() || options.config.is_some()) {
+        return Err("--scan-state cannot combine with --host or --config".to_string());
     }
     Ok(options)
 }
@@ -707,9 +723,95 @@ fn check_host(workspace: &Path, host: &Host, config_override: Option<&Path>, rep
     }
 }
 
+/// Scan workspace state files for stored secret patterns.
+/// Read-only, bounded reads through pinned containment, counts
+/// by category only: no secret value, fragment, or line
+/// content is ever printed. Exit 0 clean (absent files are not
+/// errors), 3 findings present, 1 scan error (oversized,
+/// symlink escape, invalid UTF-8, IO).
+pub fn scan_state(workspace: &Path) -> (i32, String) {
+    let canonical = workspace
+        .canonicalize()
+        .unwrap_or_else(|_| workspace.to_path_buf());
+    let workspace = &canonical;
+    let targets: [(&str, usize); 3] = [
+        (".agentic/state.json", crate::persist::MAX_STATE_BYTES),
+        (".agentic/memory.jsonl", crate::memory::MAX_MEMORY_BYTES),
+        ("STATE.md", MAX_STATE_MD_SCAN_BYTES),
+    ];
+    let mut lines = Vec::new();
+    let mut findings = 0usize;
+    let mut errors = 0usize;
+    for (rel, cap) in targets {
+        let path = workspace.join(rel);
+        // Bounded tail read: at most cap+1 bytes are loaded, so
+        // an oversized file is an error, never an unbounded read
+        // and never a partial scan. Canonical containment
+        // rejects a symlink pointing outside the workspace.
+        match crate::safe_write::read_checked_tail(workspace, &path, cap + 1) {
+            Ok(None) => lines.push(format!("scan {rel}: absent")),
+            Ok(Some((_, total))) if total > cap as u64 => {
+                errors += 1;
+                lines.push(format!(
+                    "scan {rel}: error oversized bytes={total} cap={cap}"
+                ));
+            }
+            Ok(Some((bytes, _))) => match String::from_utf8(bytes) {
+                Ok(text) => {
+                    let counts = crate::redact::scan(&text);
+                    if counts.total() == 0 {
+                        lines.push(format!("scan {rel}: clean findings=0"));
+                    } else {
+                        findings += counts.total();
+                        let by_category: Vec<String> = counts
+                            .categories()
+                            .iter()
+                            .map(|(name, count)| format!("{name}={count}"))
+                            .collect();
+                        lines.push(format!(
+                            "scan {rel}: findings total={} {}",
+                            counts.total(),
+                            by_category.join(" ")
+                        ));
+                    }
+                }
+                Err(_) => {
+                    errors += 1;
+                    lines.push(format!("scan {rel}: error invalid_utf8"));
+                }
+            },
+            Err(_) => {
+                errors += 1;
+                lines.push(format!("scan {rel}: error unreadable_or_escapes_workspace"));
+            }
+        }
+    }
+    lines.push(format!(
+        "doctor scan-state: {findings} findings, {errors} errors"
+    ));
+    if findings > 0 {
+        lines.push(
+            "guidance: rotate the exposed credential first, then remove or replace the stored value manually; redacting the file does not undo exposure, and editing memory text invalidates its hash. No auto-fix is performed."
+                .to_string(),
+        );
+    }
+    let code = if errors > 0 {
+        1
+    } else if findings > 0 {
+        SCAN_FINDINGS_EXIT
+    } else {
+        0
+    };
+    (code, crate::redact::redact(&lines.join("\n")))
+}
+
 /// Run all doctor checks. Returns (exit code, report text).
-/// Exit 1 when any check FAILs, else 0. Read-only.
+/// Exit 1 when any check FAILs, else 0. Read-only. With
+/// `--scan-state`, runs only the state secret scan instead.
 pub fn run(workspace: &Path, options: &Options) -> (i32, String) {
+    if options.scan_state {
+        return scan_state(workspace);
+    }
     let canonical = workspace
         .canonicalize()
         .unwrap_or_else(|_| workspace.to_path_buf());

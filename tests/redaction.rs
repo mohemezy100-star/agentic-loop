@@ -321,6 +321,7 @@ fn every_path_redacts_and_large_input() {
             host: Some("generic".into()),
             config: None,
             workspace: None,
+            scan_state: false,
         },
     );
     assert!(!report.contains("FAKE"), "{report}");

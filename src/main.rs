@@ -49,7 +49,7 @@ fn main() {
                 "agentic-loop {} Host-Only Edition",
                 env!("CARGO_PKG_VERSION")
             );
-            println!("\nWorks only inside MCP host agents as an MCP stdio server.\nNo arguments or --workspace PATH: MCP stdio (host-launched), workspace pinned by arg or AGENTIC_LOOP_WORKSPACE.\n--help/--version/doctor: diagnostics only.\ndoctor [--host codex|claude|deepseek|qoder|generic] [--config PATH] [--workspace PATH]: read-only checks, FAIL exits 1.\ninstall --list | install <host> --print: print documented MCP config, writes nothing.");
+            println!("\nWorks only inside MCP host agents as an MCP stdio server.\nNo arguments or --workspace PATH: MCP stdio (host-launched), workspace pinned by arg or AGENTIC_LOOP_WORKSPACE.\n--help/--version/doctor: diagnostics only.\ndoctor [--host codex|claude|deepseek|qoder|generic] [--config PATH] [--workspace PATH]: read-only checks, FAIL exits 1.\ndoctor --scan-state [--workspace PATH]: scan state files for stored secret patterns (counts only), exits 0 clean, 3 findings, 1 error.\ninstall --list | install <host> --print: print documented MCP config, writes nothing.");
         }
         Some("install") => {
             let executable = std::env::current_exe().ok();
@@ -68,7 +68,7 @@ fn main() {
             }
             Err(message) => {
                 println!(
-                    "FAIL doctor/args: {message}; fix: doctor [--host NAME] [--config PATH] [--workspace PATH]"
+                    "FAIL doctor/args: {message}; fix: doctor [--host NAME] [--config PATH] [--workspace PATH] | doctor --scan-state [--workspace PATH]"
                 );
                 std::process::exit(1);
             }
