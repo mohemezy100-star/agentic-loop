@@ -1,5 +1,5 @@
 //! Read-only installation doctor: config, wrapper, workspace, and
-//! tool-surface checks for every supported MCP host.
+//! tool-surface checks for every listed MCP host.
 //!
 //! Doctor never writes, installs, executes the configured command,
 //! or uses the network. It only reads files and runs the in-process
@@ -26,6 +26,26 @@ struct Host {
     config_rel: &'static str,
     wrapper_rel: &'static str,
     toml: bool,
+    /// Real-host evidence reference; empty means UNVERIFIED.
+    evidence: &'static str,
+}
+
+/// Host status from evidence: VERIFIED only with a non-empty
+/// evidence reference; default is UNVERIFIED.
+pub fn host_status(evidence: &str) -> &'static str {
+    if evidence.trim().is_empty() {
+        "UNVERIFIED"
+    } else {
+        "VERIFIED"
+    }
+}
+
+/// (host, status, evidence) for every listed host.
+pub fn host_statuses() -> Vec<(&'static str, &'static str, &'static str)> {
+    HOSTS
+        .iter()
+        .map(|host| (host.id, host_status(host.evidence), host.evidence))
+        .collect()
 }
 
 const HOSTS: [Host; 5] = [
@@ -34,30 +54,35 @@ const HOSTS: [Host; 5] = [
         config_rel: ".codex/config.toml",
         wrapper_rel: "AGENTS.md",
         toml: true,
+        evidence: "",
     },
     Host {
         id: "claude",
         config_rel: ".mcp.json",
         wrapper_rel: "CLAUDE.md",
         toml: false,
+        evidence: "",
     },
     Host {
         id: "deepseek",
         config_rel: "agent/configs/generic-mcp.json",
         wrapper_rel: "agent/DEEPSEEK_SYSTEM.md",
         toml: false,
+        evidence: "",
     },
     Host {
         id: "qoder",
         config_rel: "agent/configs/generic-mcp.json",
         wrapper_rel: "agent/QODER.md",
         toml: false,
+        evidence: "",
     },
     Host {
         id: "generic",
         config_rel: "agent/configs/generic-mcp.json",
         wrapper_rel: "AGENTS.md",
         toml: false,
+        evidence: "tests/conformance.rs real binary stdio: initialize, tools/list=14, gate/handoff",
     },
 ];
 
@@ -690,6 +715,14 @@ pub fn run(workspace: &Path, options: &Options) -> (i32, String) {
         .unwrap_or_else(|_| workspace.to_path_buf());
     let workspace = &canonical;
     let mut report = Report::new();
+    for (host, status, evidence) in host_statuses() {
+        let detail = if evidence.is_empty() {
+            format!("host={host} status={status} evidence=none")
+        } else {
+            format!("host={host} status={status} evidence={evidence}")
+        };
+        report.add(Level::Pass, &format!("{host}/status"), &detail, "");
+    }
     check_package(workspace, &mut report);
     check_workspace(workspace, &mut report);
     check_tools(workspace, &mut report);

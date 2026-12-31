@@ -175,12 +175,12 @@ command in 0.3.2; copy the project-local config example per
 host, point `command` at the absolute binary path, keep the
 host wrapper file, then verify read-only:
 
-- Codex: `.codex/config.toml` + `AGENTS.md` wrapper.
-- Claude Code: `.mcp.json` + `CLAUDE.md` wrapper.
-- DeepSeek: `agent/configs/generic-mcp.json` +
+- Codex (UNVERIFIED): `.codex/config.toml` + `AGENTS.md` wrapper.
+- Claude Code (UNVERIFIED): `.mcp.json` + `CLAUDE.md` wrapper.
+- DeepSeek (UNVERIFIED): `agent/configs/generic-mcp.json` +
   `agent/DEEPSEEK_SYSTEM.md` wrapper.
-- Qoder: `agent/configs/generic-mcp.json` + `agent/QODER.md`.
-- Generic MCP host: `agent/configs/generic-mcp.json` +
+- Qoder (UNVERIFIED): `agent/configs/generic-mcp.json` + `agent/QODER.md`.
+- Generic MCP host (VERIFIED, stdio transport): `agent/configs/generic-mcp.json` +
   `AGENTS.md` wrapper.
 - Verify: `agentic-loop doctor [--host NAME] [--config PATH]`;
   any FAIL exits 1 with a fix hint. Doctor edits nothing.

@@ -63,8 +63,8 @@ fn license_matches_cargo() {
 fn hosts_matrix_honest() {
     let h = include_str!("../docs/HOSTS.md");
     assert!(h.contains("Generic MCP stdio host | VERIFIED"));
-    assert!(h.contains("Codex | NOT VERIFIED"));
-    assert!(h.contains("Qoder | NOT VERIFIED"));
+    assert!(h.contains("Codex | UNVERIFIED"));
+    assert!(h.contains("Qoder | UNVERIFIED"));
     assert!(h.contains("cannot force a host"));
 }
 
@@ -89,12 +89,63 @@ fn docs_consistent_with_cargo() {
     }
     let hosts = include_str!("../docs/HOSTS.md");
     assert!(hosts.contains("Generic MCP stdio host | VERIFIED"));
-    assert!(hosts.contains("Codex | NOT VERIFIED"));
-    assert!(hosts.contains("Claude Code | NOT VERIFIED"));
+    assert!(hosts.contains("Codex | UNVERIFIED"));
+    assert!(hosts.contains("Claude Code | UNVERIFIED"));
     let threat = include_str!("../docs/THREAT_MODEL.md");
     for module in ["mcp", "host_cli", "safe_write", "persist", "sha256"] {
         assert!(threat.contains(module), "{module}");
     }
     assert!(threat.contains("asserted_by_host"));
     assert!(threat.contains("THREAT_MODEL_LEGACY"));
+}
+
+#[test]
+fn host_status_docs_match_doctor() {
+    use agentic_loop::doctor::{host_status, host_statuses};
+    // VERIFIED without evidence is impossible.
+    assert_eq!(host_status(""), "UNVERIFIED");
+    assert_eq!(host_status("   "), "UNVERIFIED");
+    assert_eq!(host_status("tests/conformance.rs"), "VERIFIED");
+    let statuses = host_statuses();
+    for host in ["codex", "claude", "deepseek", "qoder"] {
+        let (_, status, evidence) = statuses
+            .iter()
+            .find(|(id, _, _)| *id == host)
+            .expect("host listed");
+        assert_eq!(*status, "UNVERIFIED", "{host}");
+        assert!(evidence.is_empty(), "{host}");
+    }
+    let (_, status, evidence) = statuses
+        .iter()
+        .find(|(id, _, _)| *id == "generic")
+        .expect("generic listed");
+    assert_eq!(*status, "VERIFIED");
+    assert!(!evidence.is_empty());
+    // Docs agree: named hosts UNVERIFIED, generic VERIFIED/PASS.
+    let compatibility = include_str!("../docs/COMPATIBILITY.md");
+    let hosts = include_str!("../docs/HOSTS.md");
+    let readme = include_str!("../README.md");
+    for name in ["Codex", "Claude Code", "DeepSeek", "Qoder"] {
+        assert!(
+            compatibility.contains(&format!("| {name} | unrun | SIMULATED | UNVERIFIED |")),
+            "{name} compatibility"
+        );
+        assert!(hosts.contains(&format!("| {name}")), "{name} hosts");
+    }
+    assert!(hosts.contains("UNVERIFIED"));
+    assert!(!hosts.contains("NOT VERIFIED"));
+    assert!(readme.contains("| generic-MCP | PASS (real binary, stdio) | PASS | PASS |"));
+    // Install guides warn UNVERIFIED before any config block.
+    for guide in [
+        include_str!("../docs/install/codex.md"),
+        include_str!("../docs/install/claude-code.md"),
+        include_str!("../docs/install/deepseek.md"),
+        include_str!("../docs/install/qoder.md"),
+    ] {
+        let warning = guide.find("UNVERIFIED").expect("warning present");
+        assert!(warning < 200, "warning at top");
+        if let Some(config) = guide.find("```") {
+            assert!(warning < config, "warning before config");
+        }
+    }
 }
