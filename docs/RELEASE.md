@@ -13,6 +13,24 @@ Current version: 0.4.0 (gate evidence schema 2).
 - generic-MCP: VERIFIED for stdio transport only
   (evidence: tests/conformance.rs).
 
+## Artifact packaging (P07)
+
+`.github/workflows/release.yml` builds and packages native
+artifacts on pull requests that touch the workflow itself and on
+manual dispatch (short-retention workflow artifacts, dry-run
+only), and on `v*` tag pushes. Covered targets only:
+`agentic-loop-0.4.0-x86_64-unknown-linux-gnu.tar.gz`,
+`agentic-loop-0.4.0-x86_64-pc-windows-msvc.tar.gz`, and
+`agentic-loop-0.4.0-aarch64-apple-darwin.tar.gz` (binary,
+`README.md`, `LICENSE` in each). No Intel Mac or ARM Linux
+artifact. Each artifact has a `.sha256` checksum file; verify
+with `sha256sum -c SHA256SUMS` (combined file on the release)
+or `sha256sum -c <artifact>.tar.gz.sha256`. The tag job
+verifies checksums and that the tag matches the Cargo version,
+then creates a draft pre-release only — it never publishes
+automatically. Artifacts exist only after a tag workflow run
+and owner publication; no artifact exists yet for 0.4.0.
+
 ## Historical record: 0.3.2 Host-Only — not tagged or published
 
 Candidate `5e95cc073a51b72c7e64e2262ae5c6073cb500e4` clean-clone
