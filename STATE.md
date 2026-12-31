@@ -25,7 +25,7 @@
 | R09 | One shared redactor; secrets absent output/memory/STATE/local state | CONFIRMED | src/redact.rs:9; tests/redaction.rs:1 | Runtime-built fakes masked/rejected on every surface; 90 tests | Keep |
 | R10 | State integrity: corrupt fails closed, fsync, symlink confinement, gitignored local state | CONFIRMED | src/persist.rs:56; src/safe_write.rs:44; .gitignore:7 | git check-ignore exit0; pair update not one transaction, divergence reported | Keep |
 | R11 | Workspace pinned canonical; asserted_host recorded; canonical fingerprint | CONFIRMED | src/workspace.rs:1; src/mcp.rs:250; tests/workspace_pin.rs:1 | Same pin different cwd PASS; different pin FAIL; arg/env mismatch exit2; 92 tests | Keep |
-| R12 | Reproducible benchmark; host overhead UNVERIFIED unless real host measured | CONFIRMED | BENCHMARKS.md:1; examples/repair_bench.rs:1 | 2 runs identical deterministic metrics; startup median 1.336/1.461 ms within tolerance | Keep |
+| R12 | Reproducible benchmark; host overhead UNVERIFIED unless real host measured | CONFIRMED | BENCHMARKS.md:1; examples/repair_bench.rs:1 | 2 runs identical deterministic metrics; startup median historical 1.336/1.461 ms, superseded by bench/corpus benchmark | Keep |
 | R13 | STATE caps: 120 lines, 700 words | CONFIRMED | tests/docs_sync.rs:37 | docs_sync 5/5 with plan present | Keep |
 
 ## Deferred host evidence (C01)

@@ -1,4 +1,8 @@
-# Benchmarks — agentic-loop 0.3.2
+# Benchmarks — historical (0.3.2, old repo-file corpus)
+
+Historical claim with old methodology; superseded by the
+reproducible synthetic corpus in bench/corpus and the README
+benchmark table. Do not quote these numbers as current.
 
 ## Method
 

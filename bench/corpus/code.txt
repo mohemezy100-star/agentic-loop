@@ -1,0 +1,50 @@
+fn handler_0(input: &str) -> usize { input.len() + 0 } // route 0
+fn handler_1(input: &str) -> usize { input.len() + 1 } // route 1
+fn handler_2(input: &str) -> usize { input.len() + 2 } // route 2
+fn handler_3(input: &str) -> usize { input.len() + 3 } // route 3
+fn handler_4(input: &str) -> usize { input.len() + 4 } // route 4
+fn handler_5(input: &str) -> usize { input.len() + 5 } // route 5
+fn handler_6(input: &str) -> usize { input.len() + 6 } // route 6
+fn handler_7(input: &str) -> usize { input.len() + 7 } // route 7
+fn handler_8(input: &str) -> usize { input.len() + 8 } // route 8
+fn handler_9(input: &str) -> usize { input.len() + 9 } // route 9
+fn handler_10(input: &str) -> usize { input.len() + 10 } // route 10
+fn handler_11(input: &str) -> usize { input.len() + 11 } // route 11
+fn handler_12(input: &str) -> usize { input.len() + 12 } // route 12
+fn handler_13(input: &str) -> usize { input.len() + 13 } // route 13
+fn handler_14(input: &str) -> usize { input.len() + 14 } // route 14
+fn handler_15(input: &str) -> usize { input.len() + 15 } // route 15
+fn handler_16(input: &str) -> usize { input.len() + 16 } // route 16
+fn handler_17(input: &str) -> usize { input.len() + 17 } // route 17
+fn handler_18(input: &str) -> usize { input.len() + 18 } // route 18
+fn handler_19(input: &str) -> usize { input.len() + 19 } // route 19
+fn handler_20(input: &str) -> usize { input.len() + 20 } // route 20
+fn handler_21(input: &str) -> usize { input.len() + 21 } // route 21
+fn handler_22(input: &str) -> usize { input.len() + 22 } // route 22
+fn handler_23(input: &str) -> usize { input.len() + 23 } // route 23
+fn handler_24(input: &str) -> usize { input.len() + 24 } // route 24
+fn handler_25(input: &str) -> usize { input.len() + 25 } // route 25
+fn handler_26(input: &str) -> usize { input.len() + 26 } // route 26
+fn handler_27(input: &str) -> usize { input.len() + 27 } // route 27
+fn handler_28(input: &str) -> usize { input.len() + 28 } // route 28
+fn handler_29(input: &str) -> usize { input.len() + 29 } // route 29
+fn handler_30(input: &str) -> usize { input.len() + 30 } // route 30
+fn handler_31(input: &str) -> usize { input.len() + 31 } // route 31
+fn handler_32(input: &str) -> usize { input.len() + 32 } // route 32
+fn handler_33(input: &str) -> usize { input.len() + 33 } // route 33
+fn handler_34(input: &str) -> usize { input.len() + 34 } // route 34
+fn handler_35(input: &str) -> usize { input.len() + 35 } // route 35
+fn handler_36(input: &str) -> usize { input.len() + 36 } // route 36
+fn handler_37(input: &str) -> usize { input.len() + 37 } // route 37
+fn handler_38(input: &str) -> usize { input.len() + 38 } // route 38
+fn handler_39(input: &str) -> usize { input.len() + 39 } // route 39
+error[E0000]: mismatched types in module_0 at src/lib.rs:0
+error[E0001]: mismatched types in module_1 at src/lib.rs:3
+error[E0002]: mismatched types in module_2 at src/lib.rs:6
+error[E0003]: mismatched types in module_3 at src/lib.rs:9
+error[E0004]: mismatched types in module_4 at src/lib.rs:12
+error[E0005]: mismatched types in module_5 at src/lib.rs:15
+error[E0006]: mismatched types in module_6 at src/lib.rs:18
+error[E0007]: mismatched types in module_7 at src/lib.rs:21
+error[E0008]: mismatched types in module_8 at src/lib.rs:24
+error[E0009]: mismatched types in module_9 at src/lib.rs:27

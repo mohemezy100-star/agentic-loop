@@ -1,0 +1,40 @@
+user: can you check task 0 today?
+assistant: task 0 is done, tests passed, next step is review 0.
+user: can you check task 1 today?
+assistant: task 1 is done, tests passed, next step is review 1.
+user: can you check task 2 today?
+assistant: task 2 is done, tests passed, next step is review 2.
+user: can you check task 3 today?
+assistant: task 3 is done, tests passed, next step is review 3.
+user: can you check task 4 today?
+assistant: task 4 is done, tests passed, next step is review 4.
+user: can you check task 5 today?
+assistant: task 5 is done, tests passed, next step is review 5.
+user: can you check task 6 today?
+assistant: task 6 is done, tests passed, next step is review 6.
+user: can you check task 7 today?
+assistant: task 7 is done, tests passed, next step is review 7.
+user: can you check task 8 today?
+assistant: task 8 is done, tests passed, next step is review 8.
+user: can you check task 9 today?
+assistant: task 9 is done, tests passed, next step is review 9.
+user: can you check task 10 today?
+assistant: task 10 is done, tests passed, next step is review 10.
+user: can you check task 11 today?
+assistant: task 11 is done, tests passed, next step is review 11.
+user: can you check task 12 today?
+assistant: task 12 is done, tests passed, next step is review 12.
+user: can you check task 13 today?
+assistant: task 13 is done, tests passed, next step is review 13.
+user: can you check task 14 today?
+assistant: task 14 is done, tests passed, next step is review 14.
+user: can you check task 15 today?
+assistant: task 15 is done, tests passed, next step is review 15.
+user: can you check task 16 today?
+assistant: task 16 is done, tests passed, next step is review 16.
+user: can you check task 17 today?
+assistant: task 17 is done, tests passed, next step is review 17.
+user: can you check task 18 today?
+assistant: task 18 is done, tests passed, next step is review 18.
+user: can you check task 19 today?
+assistant: task 19 is done, tests passed, next step is review 19.

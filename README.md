@@ -233,3 +233,37 @@ inside the workspace between check and open or rename may
 swap a path component. Std only provides no portable openat2
 or O_NOFOLLOW equivalent. The workspace must not be writable
 by untrusted processes.
+
+## Benchmarks (reproducible)
+
+Corpus: synthetic fixtures in `bench/corpus/` (code, logs,
+documentation, chat, English, Arabic), manifest with sha256 in
+`bench/corpus/MANIFEST.txt`. Token estimator: estimated
+internal tokens = ceil(chars/4), counting Unicode characters,
+not bytes; Arabic UTF-8 bytes are therefore not overcounted,
+but the estimate is not comparable to external tokenizers.
+Production path: redact, then compress to 35%.
+
+| Category | Input bytes | Input tokens (est.) | Output bytes | Output tokens (est.) | Ratio |
+|---|---:|---:|---:|---:|---:|
+| code | 3326 | 832 | 1057 | 265 | 0.3185 |
+| logs | 4180 | 1045 | 1357 | 340 | 0.3254 |
+| documentation | 3299 | 825 | 1078 | 270 | 0.3273 |
+| chat | 1990 | 498 | 639 | 160 | 0.3213 |
+| english | 2960 | 740 | 881 | 221 | 0.2986 |
+| arabic | 4480 | 633 | 1479 | 208 | 0.3286 |
+| total | 20235 | 4573 | 6491 | 1464 | 0.3201 |
+
+Reproduce exactly:
+
+```text
+cargo build --release
+cargo run --release --example repair_bench -- ./target/release/agentic-loop
+```
+
+Startup timing is machine-specific and not a headline claim;
+the benchmark prints median/min/max over 21 runs (3 warmup)
+for spawn to tools/list response (14 tools asserted) with OS,
+architecture, and profile. Historical numbers in
+BENCHMARKS.md (18578 to 1894, 1.336 ms) used the old repo-file
+corpus and are labeled historical, not current claims.
