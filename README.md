@@ -1,13 +1,15 @@
 # agentic-loop — 0.3.2 Host-Only Edition
 
-**agentic-loop works only inside MCP host agents** such as Codex
-and Claude Code. It is **not a standalone agent, dashboard, or
-provider client**. With no arguments it is only an MCP stdio
-server launched by a host; terminal launch is refused. The host
-owns reasoning, file editing, shell execution, approvals, and
-provider access. This layer provides compression, state, plan,
-gate, and handoff tools over MCP. No provider keys enter this
-process.
+## Host-only MCP discipline/memory/compression layer
+
+**agentic-loop works only inside MCP host agents.** It is
+**not a standalone agent, dashboard, or provider client**.
+With no arguments it is only an MCP stdio server launched by
+a host; terminal launch is refused. The host owns reasoning,
+file editing, shell execution, approvals, and provider
+access. This layer provides discipline (plan/gate/handoff),
+memory (state/recall), and compression tools over MCP.
+No provider keys enter this process; 0 API keys required.
 
 Version **0.3.2 Host-Only Edition**. Rust 2021, std-only, zero
 crates. License: MIT (see LICENSE). Publish BLOCKED only by
@@ -21,30 +23,61 @@ cargo build --release
 ./target/release/agentic-loop --version
 ```
 
-Codex `.codex/config.toml`:
-
-```toml
-[mcp_servers.agentic-loop]
-command = "./target/release/agentic-loop"
-args = []
-```
-
-Claude Code:
-
-```sh
-claude mcp add agentic-loop -- ./target/release/agentic-loop
-```
-
-Generic MCP host:
+Generic MCP host (the only verified transport; see
+Compatibility below):
 
 ```json
-{"mcpServers":{"agentic-loop":{"command":"./target/release/agentic-loop","args":[]}}}
+{"mcpServers":{"agentic-loop":{"command":"/absolute/path/to/agentic-loop","args":["--workspace","/absolute/path/to/workspace"]}}}
 ```
 
-`--help` and `--version` are installation diagnostics only; they
+Named-host install guides, each UNVERIFIED with no snippet:
+[docs/install/README.md](docs/install/README.md).
+
+`--help`, `--version`, and `doctor` are diagnostics only; they
 execute no tasks, open no server, and mutate no state. Every
 other invocation is rejected. MCP `initialize` must complete
-before any tool call.
+before any tool call. There is no install command: copy the
+host config example, use absolute binary and workspace paths,
+then verify with doctor.
+
+Workspace pinning: `--workspace PATH` or
+`AGENTIC_LOOP_WORKSPACE` pins the canonical workspace at
+startup; both set and different is rejected. No pin falls
+back to the canonical launch cwd. State, memory, and gate
+paths are confined to the pinned root, so the same workspace
+from a different cwd continues the same state. The
+`initialize` clientInfo name/version is recorded as
+`asserted_host`; it is never used for authorization, and a
+different host on the same pin is accepted.
+
+## Doctor (read-only)
+
+```sh
+./target/release/agentic-loop doctor
+./target/release/agentic-loop doctor --host codex
+./target/release/agentic-loop doctor --host claude --config .mcp.json
+```
+
+- Hosts: `codex`, `claude`, `deepseek`, `qoder`, `generic`;
+  no `--host` checks all five. `--workspace PATH` pins the
+  doctor workspace; config args must be `[]` (warn: unpinned)
+  or `["--workspace", "/absolute/workspace"]` matching it.
+- Default configs: Codex `.codex/config.toml`, Claude Code
+  `.mcp.json`, DeepSeek/Qoder/generic
+  `agent/configs/generic-mcp.json`; `--config PATH` overrides
+  (requires `--host`).
+- Wrappers required: `AGENTS.md` (Codex, generic),
+  `CLAUDE.md`, `agent/DEEPSEEK_SYSTEM.md`, `agent/QODER.md`;
+  a bare config entry without its wrapper FAILs.
+- Checks: workspace pin, binary/package version, Rust2021, 0 dependencies,
+  workspace, `STATE.md` regular file (symlink FAILs),
+  `.agentic/state.json` schema, MCP initialize and exactly
+  14 tools, host entry, empty args, no API-key env, command
+  exists and is executable, stale release binary warning.
+- Output: one `PASS`/`WARN`/`FAIL` line per check, with a
+  fix hint on every WARN/FAIL; any FAIL exits 1, else 0.
+- Doctor is read-only: no network, no install, no edits, it
+  never executes the configured command, and needs 0 API keys.
 
 ## MCP tools
 
@@ -56,15 +89,74 @@ before any tool call.
 `agentic_handoff`. Persistence is under `.agentic/state.json`
 when invoked through MCP tools.
 
+## Gate and handoff contract
+
+Identical schema on Codex, Claude Code, DeepSeek, Qoder, and
+generic-MCP; no host-specific fields. Records are
+`asserted_by_host`, never verified execution.
+
+PASS example (`agentic_gate` arguments):
+
+```json
+{"goal":"ship gate","steps":[{"action":"run tests","gate":"cargo test"}],
+ "verdict":"pass",
+ "evidence":[{"kind":"test","summary":"cargo test 42 passed",
+              "reference":"tests/gate.rs"}]}
+```
+
+FAIL example:
+
+```json
+{"goal":"ship gate","steps":[{"action":"run tests","gate":"cargo test"}],
+ "verdict":"fail","evidence":[],
+ "reason":"cargo test 1 failed in gate",
+ "next_action":"fix the failing gate test"}
+```
+
+- PASS needs 1+ evidence items, each exactly
+  `kind`/`summary`/`reference`.
+- Kinds: `test`, `build`, `lint`, `file`, `log`, `review`.
+- Generic summaries (`done`, `ok`, `passed`, …) are rejected.
+- Reference must be an existing workspace-relative file;
+  absolute paths, `..`, and symlink escapes are rejected.
+  Windows `\` and Unix `/` separators both resolve.
+- FAIL and BLOCKED need specific `reason` and `next_action`.
+- Steps must be non-empty, each with `action` and `gate`.
+- Maximum 3 gate attempts per goal/steps fingerprint.
+- Fingerprint is FNV-1a, labeled `fnv1a64-non-cryptographic`;
+  it is an identity check, not proof or integrity protection.
+- Handoff is rejected with no recorded PASS or after FAIL;
+  a PASS recorded by one host process is accepted by another
+  process in the same workspace with unchanged goal/steps.
+
 Architecture: [docs/ARCH.md](docs/ARCH.md). Audit:
 [docs/FINAL_AUDIT.md](docs/FINAL_AUDIT.md). Release:
 [docs/RELEASE.md](docs/RELEASE.md). State: [STATE.md](STATE.md).
+Benchmarks: [BENCHMARKS.md](BENCHMARKS.md).
+
+## Compatibility
+
+Exact status from [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md):
+
+| Host | Real host run | Conformance simulation | Status |
+|---|---|---|---|
+| Codex | unrun | SIMULATED | UNVERIFIED |
+| Claude Code | unrun | SIMULATED | UNVERIFIED |
+| DeepSeek | unrun | SIMULATED | UNVERIFIED |
+| Qoder | unrun | SIMULATED | UNVERIFIED |
+| generic-MCP | PASS (real binary, stdio) | PASS | PASS |
+
+- Named-host PASS requires a real run inside that host.
+- Host overhead for named hosts is UNVERIFIED, unmeasured.
+- Generic PASS covers MCP stdio transport only.
 
 ## Limitations
 
 Host-only by design; no standalone operation. Token counts are
-estimates. Bench is library/test code on synthetic seeded
-repetitive fixtures, not an operational subcommand and not
-expected real-world savings. Publish BLOCKED only by owner tag/publish authorization.
+estimates, not provider billing. Benchmark numbers are dated
+measurements on a fixed repo corpus (BENCHMARKS.md), not
+expected real-world savings. Gate records are asserted_by_host,
+never verified execution. Publish BLOCKED only by owner
+tag/publish authorization.
 
 License: MIT (see LICENSE). Publish BLOCKED only by owner tag/publish authorization.

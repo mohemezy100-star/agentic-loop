@@ -89,7 +89,7 @@ fn plan_gate_handoff_enforcement() {
         run(
             "gate",
             &dir,
-            r#"{"goal":"g","verdict":"pass","evidence":""}"#
+            r#"{"goal":"g","steps":[{"action":"a","gate":"t"}],"verdict":"pass","evidence":[]}"#
         )
         .0,
         2
@@ -98,7 +98,7 @@ fn plan_gate_handoff_enforcement() {
         run(
             "gate",
             &dir,
-            r#"{"goal":"g","verdict":"pass","evidence":"62 passed","command":"cargo test","exit_code":0,"output_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#
+            r#"{"goal":"g","steps":[{"id":"1","action":"a","gate":"cargo test"}],"verdict":"pass","evidence":[{"kind":"test","summary":"cargo test 62 passed","reference":"STATE.md"}]}"#
         )
         .0,
         0
@@ -106,7 +106,7 @@ fn plan_gate_handoff_enforcement() {
     let (code, out) = run(
         "handoff",
         &dir,
-        r#"{"goal":"g","verdict":"fail","next":"97"}"#,
+        r#"{"goal":"g","steps":[{"id":"1","action":"a","gate":"cargo test"}],"verdict":"fail","next":"97"}"#,
     );
     assert_eq!(code, 2);
     assert!(!out.contains("DONE ->"), "{out}");
@@ -114,7 +114,7 @@ fn plan_gate_handoff_enforcement() {
         run(
             "handoff",
             &dir,
-            r#"{"goal":"g","verdict":"pass","next":"98"}"#
+            r#"{"goal":"g","steps":[{"id":"1","action":"a","gate":"cargo test"}],"verdict":"pass","next":"98"}"#
         )
         .0,
         2
@@ -122,7 +122,7 @@ fn plan_gate_handoff_enforcement() {
     let (code, out) = run(
         "handoff",
         &dir,
-        r#"{"goal":"g","verdict":"pass","next":"97"}"#,
+        r#"{"goal":"g","steps":[{"id":"1","action":"a","gate":"cargo test"}],"verdict":"pass","next":"97"}"#,
     );
     assert_eq!(code, 0);
     assert!(out.contains("DONE -> NEXT 97"), "{out}");
@@ -173,12 +173,9 @@ fn schema_contract_all_14_tools() {
         (
             "agentic_gate",
             &[
-                "command",
                 "evidence",
-                "exit_code",
-                "git_head",
                 "goal",
-                "output_sha256",
+                "next_action",
                 "reason",
                 "steps",
                 "verdict",
@@ -234,11 +231,11 @@ fn schema_contract_all_14_tools() {
         ),
         (
             "agentic_gate",
-            r#"{"goal":"g","steps":[],"verdict":"pass","evidence":"e","command":"cargo test","exit_code":0,"output_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#,
+            r#"{"goal":"g","steps":[{"action":"a","gate":"t"}],"verdict":"pass","evidence":[{"kind":"test","summary":"cargo test 84 passed","reference":"STATE.md"}]}"#,
         ),
         (
             "agentic_handoff",
-            r#"{"goal":"g","steps":[],"verdict":"pass","next":"94.2"}"#,
+            r#"{"goal":"g","steps":[{"action":"a","gate":"t"}],"verdict":"pass","next":"94.2"}"#,
         ),
         ("agentic_state_read", "{}"),
     ];
@@ -259,19 +256,20 @@ fn recorded_gate_enforcement() {
     let dir = std::env::temp_dir().join(format!("agentic-gate943-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("dir");
+    std::fs::write(dir.join("STATE.md"), "# STATE\nNext: 94.4\n").expect("state");
     let steps = r#"[{"action":"a","gate":"t"}]"#;
     let handoff = format!(r#"{{"goal":"g","steps":{steps},"verdict":"pass","next":"94.4"}}"#);
     // No gate recorded.
     assert_eq!(run("handoff", &dir, &handoff).0, 2);
     // Failed gate recorded.
     let gate_fail = format!(
-        r#"{{"goal":"g","steps":{steps},"verdict":"fail","evidence":"1 failed","command":"cargo test","exit_code":1,"output_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}"#
+        r#"{{"goal":"g","steps":{steps},"verdict":"fail","evidence":[],"reason":"cargo test 1 failed in gate","next_action":"fix the failing gate test"}}"#
     );
     assert_eq!(run("gate", &dir, &gate_fail).0, 0);
     assert_eq!(run("handoff", &dir, &handoff).0, 2);
     // Recorded pass, unchanged.
     let gate_pass = format!(
-        r#"{{"goal":"g","steps":{steps},"verdict":"pass","evidence":"ok password=FAKEEXAMPLE123","command":"cargo test","exit_code":0,"output_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}"#
+        r#"{{"goal":"g","steps":{steps},"verdict":"pass","evidence":[{{"kind":"test","summary":"cargo test passed password=FAKEEXAMPLE123","reference":"STATE.md"}}]}}"#
     );
     assert_eq!(run("gate", &dir, &gate_pass).0, 0);
     let (code, out) = run("handoff", &dir, &handoff);
@@ -325,27 +323,97 @@ fn bounded_framing_cases() {
 #[test]
 fn structured_gate_evidence() {
     use agentic_loop::host_cli::run;
-    let dir = std::env::temp_dir().join(format!("agentic-gate954-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("agentic-gate05-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("dir");
-    let sha = "a".repeat(64);
-    let gate = |verdict: &str, exit: u32, extra: &str| {
+    std::fs::create_dir_all(dir.join("tests")).expect("dir");
+    std::fs::write(dir.join("STATE.md"), "# STATE\nNext: 06\n").expect("state");
+    std::fs::write(dir.join("tests/gate.rs"), "// evidence\n").expect("evidence file");
+    let steps = r#"[{"action":"a","gate":"cargo test"}]"#;
+    let pass = |summary: &str, reference: &str| {
         format!(
-            r#"{{"goal":"g","steps":[],"verdict":"{verdict}","evidence":"e","command":"cargo test","exit_code":{exit},"output_sha256":"{sha}"{extra}}}"#
+            r#"{{"goal":"g","steps":{steps},"verdict":"pass","evidence":[{{"kind":"test","summary":"{summary}","reference":"{reference}"}}]}}"#
         )
     };
-    assert_eq!(run("gate", &dir, &gate("pass", 1, "")).0, 2);
-    let (code, out) = run("gate", &dir, &gate("pass", 0, ""));
-    assert_eq!(code, 0);
-    assert!(
-        out.contains("asserted_by_host") && !out.contains("verified"),
-        "{out}"
-    );
-    assert_eq!(run("gate", &dir, &gate("fail", 1, "")).0, 0);
-    assert_eq!(run("gate", &dir, &gate("blocked", 1, "")).0, 2);
+    // Generic summaries and empty evidence are rejected.
+    assert_eq!(run("gate", &dir, &pass("done", "tests/gate.rs")).0, 2);
+    assert_eq!(run("gate", &dir, &pass("ok", "tests/gate.rs")).0, 2);
+    let empty = format!(r#"{{"goal":"g","steps":{steps},"verdict":"pass","evidence":[]}}"#);
+    assert_eq!(run("gate", &dir, &empty).0, 2);
+    // Missing, escaping, and absolute references are rejected.
     assert_eq!(
-        run("gate", &dir, &gate("blocked", 1, r#","reason":"no host""#)).0,
+        run(
+            "gate",
+            &dir,
+            &pass("cargo test 42 passed", "tests/missing.rs")
+        )
+        .0,
+        2
+    );
+    assert_eq!(
+        run("gate", &dir, &pass("cargo test 42 passed", "../outside.rs")).0,
+        2
+    );
+    assert_eq!(
+        run("gate", &dir, &pass("cargo test 42 passed", "/etc/hostname")).0,
+        2
+    );
+    // Windows separators resolve inside the workspace.
+    let (code, out) = run(
+        "gate",
+        &dir,
+        &pass("cargo test 42 passed", "tests\\\\gate.rs"),
+    );
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("fnv1a64-non-cryptographic"), "{out}");
+    assert!(out.contains("asserted_by_host"), "{out}");
+    // FAIL/BLOCKED need specific reason and next_action.
+    let fail = |extra: &str| {
+        format!(r#"{{"goal":"g2","steps":{steps},"verdict":"fail","evidence":[] {extra}}}"#)
+    };
+    assert_eq!(run("gate", &dir, &fail("")).0, 2);
+    assert_eq!(
+        run(
+            "gate",
+            &dir,
+            &fail(r#","reason":"cargo test 1 failed in gate""#)
+        )
+        .0,
+        2
+    );
+    assert_eq!(
+        run(
+            "gate",
+            &dir,
+            &fail(
+                r#","reason":"cargo test 1 failed in gate","next_action":"fix the failing gate test""#
+            )
+        )
+        .0,
         0
     );
+    // Attempts cap: same goal/steps, fourth gate record is blocked.
+    for _ in 0..3 {
+        assert_eq!(
+            run("gate", &dir, &pass("cargo test 42 passed", "tests/gate.rs")).0,
+            0
+        );
+    }
+    assert_eq!(
+        run("gate", &dir, &pass("cargo test 42 passed", "tests/gate.rs")).0,
+        2
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn gate_reference_symlink_escape_rejected() {
+    use agentic_loop::host_cli::run;
+    let dir = std::env::temp_dir().join(format!("agentic-gate05-link-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("dir");
+    std::os::unix::fs::symlink("/etc/hostname", dir.join("evidence.txt")).expect("symlink");
+    let gate = r#"{"goal":"g","steps":[{"action":"a","gate":"t"}],"verdict":"pass","evidence":[{"kind":"file","summary":"evidence file reviewed fully","reference":"evidence.txt"}]}"#;
+    assert_eq!(run("gate", &dir, gate).0, 2);
     let _ = std::fs::remove_dir_all(&dir);
 }

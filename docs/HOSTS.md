@@ -6,6 +6,7 @@
 | Codex | NOT VERIFIED | not launched/configured in this environment |
 | Claude Code | NOT VERIFIED | not launched/configured in this environment |
 | DeepSeek-based hosts | NOT VERIFIED | not launched/configured in this environment |
+| Qoder | NOT VERIFIED | not launched/configured in this environment |
 
 Generic MCP example (verified transport):
 ```json

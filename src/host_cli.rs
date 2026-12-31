@@ -13,9 +13,10 @@ use std::path::Path;
 
 use crate::budget::estimate_tokens;
 use crate::context::{pack, Item, Kind};
-use crate::error::{redact, Error, Result};
+use crate::error::{Error, Result};
 use crate::json::{self, Value};
 use crate::prompt::PromptSpec;
+use crate::redact::{contains_private_key, redact};
 
 // ============================ SETTINGS ============================
 // Largest stdin JSON accepted from the host.
@@ -109,24 +110,161 @@ fn render_state(state_text: &str) -> String {
 fn write_state_md(workspace: &Path, rendered: &str) -> Result<()> {
     crate::safe_write::write_atomic(workspace, &workspace.join("STATE.md"), rendered)
 }
+fn canonical(value: &Value) -> Value {
+    match value {
+        Value::Array(items) => Value::Array(items.iter().map(canonical).collect()),
+        Value::Object(fields) => {
+            let mut sorted: Vec<(String, Value)> = fields
+                .iter()
+                .map(|(key, item)| (key.clone(), canonical(item)))
+                .collect();
+            sorted.sort_by(|a, b| a.0.cmp(&b.0));
+            Value::Object(sorted)
+        }
+        other => other.clone(),
+    }
+}
+/// FNV-1a fingerprint of goal + canonical steps. Non-cryptographic:
+/// identity check only, never proof of execution or integrity.
 fn fingerprint(goal: &str, input: &Value) -> String {
     let steps = input
         .get("steps")
         .cloned()
         .unwrap_or(Value::Array(Vec::new()));
-    let body = json::stringify(&steps).unwrap_or_default();
+    let body = json::stringify(&canonical(&steps)).unwrap_or_default();
     format!(
-        "sha256:{}",
-        crate::sha256::sha256_hex(
-            format!(
-                "{goal}
-{body}"
-            )
-            .as_bytes()
-        )
+        "fnv1a64:{:016x}",
+        crate::error::action_hash(&format!("{goal}\n{body}"))
     )
 }
-fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
+fn validate_steps(input: &Value) -> Result<usize> {
+    let steps = match input.get("steps") {
+        Some(Value::Array(items)) if !items.is_empty() => items,
+        _ => return Err(Error::Invalid("steps must be a non-empty array".into())),
+    };
+    let mut ids = Vec::new();
+    for step in steps {
+        let action = step.get("action").and_then(Value::as_str).unwrap_or("");
+        let gate = step.get("gate").and_then(Value::as_str).unwrap_or("");
+        if action.trim().is_empty() || gate.trim().is_empty() {
+            return Err(Error::Invalid("step needs action and gate".into()));
+        }
+        if let Some(id) = step.get("id").and_then(Value::as_str) {
+            if ids.contains(&id) {
+                return Err(Error::Invalid("duplicate step id".into()));
+            }
+            ids.push(id);
+        }
+    }
+    Ok(steps.len())
+}
+fn generic_text(text: &str) -> bool {
+    let normalized = text
+        .trim()
+        .trim_end_matches(['.', '!'])
+        .to_ascii_lowercase();
+    matches!(
+        normalized.as_str(),
+        "done"
+            | "ok"
+            | "okay"
+            | "pass"
+            | "passed"
+            | "success"
+            | "complete"
+            | "completed"
+            | "fine"
+            | "good"
+            | "works"
+            | "verified"
+    ) || normalized.split_whitespace().count() < 3
+        || normalized.len() < 12
+}
+fn validate_reference(workspace: &Path, reference: &str) -> Result<String> {
+    let normalized = reference.trim().replace('\\', "/");
+    let drive = normalized.len() > 1
+        && normalized.as_bytes()[1] == b':'
+        && normalized.as_bytes()[0].is_ascii_alphabetic();
+    if normalized.is_empty() || normalized.starts_with('/') || drive {
+        return Err(Error::Invalid(format!(
+            "evidence reference must be workspace-relative: {reference}"
+        )));
+    }
+    let root = workspace.canonicalize().map_err(Error::from)?;
+    let mut candidate = root.clone();
+    for component in normalized.split('/') {
+        if component.is_empty() || component == "." {
+            continue;
+        }
+        if component == ".." {
+            return Err(Error::Denied(format!(
+                "evidence reference escapes workspace: {reference}"
+            )));
+        }
+        candidate.push(component);
+        if candidate.is_symlink() {
+            return Err(Error::Denied(format!(
+                "evidence reference symlink refused: {reference}"
+            )));
+        }
+    }
+    let resolved = candidate
+        .canonicalize()
+        .map_err(|_| Error::Invalid(format!("evidence reference not found: {reference}")))?;
+    if !resolved.starts_with(&root) || !resolved.is_file() {
+        return Err(Error::Denied(format!(
+            "evidence reference escapes workspace: {reference}"
+        )));
+    }
+    Ok(normalized.trim_start_matches("./").to_string())
+}
+fn validate_evidence(workspace: &Path, input: &Value) -> Result<Vec<String>> {
+    let items = match input.get("evidence") {
+        Some(Value::Array(items)) => items,
+        _ => {
+            return Err(Error::Invalid(
+                "gate evidence must be an array of kind/summary/reference".into(),
+            ))
+        }
+    };
+    let mut rendered = Vec::new();
+    for item in items {
+        let fields = match item {
+            Value::Object(fields) => fields,
+            _ => return Err(Error::Invalid("evidence item must be an object".into())),
+        };
+        if fields.len() != 3
+            || !fields
+                .iter()
+                .all(|(key, _)| matches!(key.as_str(), "kind" | "summary" | "reference"))
+        {
+            return Err(Error::Invalid(
+                "evidence item needs exactly kind, summary, reference".into(),
+            ));
+        }
+        let kind = req_str(item, "kind")?;
+        if !matches!(kind, "test" | "build" | "lint" | "file" | "log" | "review") {
+            return Err(Error::Invalid(format!(
+                "evidence kind must be test|build|lint|file|log|review: {kind}"
+            )));
+        }
+        let summary = req_str(item, "summary")?;
+        if generic_text(summary) {
+            return Err(Error::Invalid(format!(
+                "evidence summary too generic: {summary}"
+            )));
+        }
+        let reference = validate_reference(workspace, req_str(item, "reference")?)?;
+        rendered.push(format!("{kind}: {summary} [{reference}]"));
+    }
+    Ok(rendered)
+}
+fn dispatch(
+    command: &str,
+    workspace: &Path,
+    input: &Value,
+    asserted_host: Option<&str>,
+) -> Result<Value> {
     match command {
         "compress" => {
             let budget = opt_u64(input, "budget_tokens", DEFAULT_COMPRESS_TOKENS);
@@ -239,6 +377,8 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
         "memory-store" | "memory-recall" => {
             let memory = crate::memory::Memory::new(&workspace.join(crate::memory::DEFAULT_FILE));
             if command == "memory-store" {
+                let _lock =
+                    crate::safe_write::acquire_lock(workspace, &workspace.join(".agentic"))?;
                 let tags: Vec<&str> = match input.get("tags") {
                     Some(Value::Array(items)) => items.iter().filter_map(Value::as_str).collect(),
                     _ => Vec::new(),
@@ -270,8 +410,10 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
         "state" => {
             let legacy = read_workspace(workspace, "STATE.md").unwrap_or_default();
             let store = crate::persist::Store::open(workspace, ".agentic")?;
+            let mut asserted_host = String::new();
             let (state, source, divergence, corrupt) = match store.load() {
                 Ok(snap) if !snap.state_text.is_empty() => {
+                    asserted_host = snap.asserted_host.clone();
                     let rendered = render_state(&snap.state_text);
                     let divergence = !snap.rendered_hash.is_empty()
                         && format!("{:016x}", crate::error::action_hash(&legacy))
@@ -290,6 +432,7 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
                 .filter(|line| line.starts_with("Next:"))
                 .map(text)
                 .collect();
+            let state = redact(&state);
             Ok(obj(vec![
                 ("text", text(&state)),
                 ("tokens", num(estimate_tokens(&state))),
@@ -297,6 +440,7 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
                 ("source", text(source)),
                 ("divergence", Value::Bool(divergence)),
                 ("corrupt_json", Value::Bool(corrupt)),
+                ("asserted_host", text(&asserted_host)),
             ]))
         }
         "tool-output" => {
@@ -312,8 +456,15 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
             if raw.trim().is_empty() || raw.len() > crate::persist::MAX_STATE_BYTES {
                 return Err(Error::Invalid("invalid state text".into()));
             }
+            if contains_private_key(raw) {
+                return Err(Error::Denied("private keys are never stored".into()));
+            }
+            let _lock = crate::safe_write::acquire_lock(workspace, &workspace.join(".agentic"))?;
             let store = crate::persist::Store::open(workspace, ".agentic")?;
-            let mut snap = store.load().unwrap_or_default();
+            let mut snap = store.load()?;
+            if let Some(host) = asserted_host {
+                snap.asserted_host = host.to_string();
+            }
             snap.state_text = redact(raw);
             let rendered = render_state(&snap.state_text);
             snap.rendered_hash = format!("{:016x}", crate::error::action_hash(&rendered));
@@ -326,72 +477,69 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
             if goal.trim().is_empty() {
                 return Err(Error::Invalid("plan goal empty".into()));
             }
-            let steps = match input.get("steps") {
-                Some(Value::Array(items)) if !items.is_empty() => items,
-                _ => return Err(Error::Invalid("plan steps empty".into())),
-            };
-            let mut ids = Vec::new();
-            for step in steps {
-                let action = step.get("action").and_then(Value::as_str).unwrap_or("");
-                let gate = step.get("gate").and_then(Value::as_str).unwrap_or("");
-                if action.trim().is_empty() || gate.trim().is_empty() {
-                    return Err(Error::Invalid("step needs action and gate".into()));
-                }
-                if let Some(id) = step.get("id").and_then(Value::as_str) {
-                    if ids.contains(&id) {
-                        return Err(Error::Invalid("duplicate step id".into()));
-                    }
-                    ids.push(id);
-                }
-            }
+            let steps = validate_steps(input)?;
             Ok(obj(vec![
                 ("command", text("plan")),
                 ("goal", text(goal)),
-                ("steps", num(steps.len() as u64)),
+                ("steps", num(steps as u64)),
                 ("host_executes", Value::Bool(true)),
             ]))
         }
         "gate" => {
             let goal = req_str(input, "goal")?;
             let verdict = req_str(input, "verdict")?;
-            let evidence = input.get("evidence").and_then(Value::as_str).unwrap_or("");
-            let command = input.get("command").and_then(Value::as_str).unwrap_or("");
-            let exit_code = match input.get("exit_code") {
-                Some(Value::Number(n)) => Some(*n as i64),
-                _ => None,
-            };
-            let output_sha = input
-                .get("output_sha256")
+            if goal.trim().is_empty() {
+                return Err(Error::Invalid("gate goal empty".into()));
+            }
+            validate_steps(input)?;
+            if contains_private_key(&json::stringify(input).unwrap_or_default()) {
+                return Err(Error::Denied("private keys are never stored".into()));
+            }
+            let evidence = validate_evidence(workspace, input)?;
+            let reason = input.get("reason").and_then(Value::as_str).unwrap_or("");
+            let next_action = input
+                .get("next_action")
                 .and_then(Value::as_str)
                 .unwrap_or("");
-            let reason = input.get("reason").and_then(Value::as_str).unwrap_or("");
-            let structured_ok = !command.trim().is_empty()
-                && exit_code.is_some()
-                && output_sha.len() == 64
-                && output_sha.chars().all(|c| c.is_ascii_hexdigit());
             let verdict_ok = match verdict {
-                "pass" => exit_code == Some(0),
-                "fail" => matches!(exit_code, Some(code) if code != 0),
-                "blocked" => !reason.trim().is_empty(),
+                "pass" => !evidence.is_empty(),
+                "fail" | "blocked" => {
+                    reason.trim().len() >= 8
+                        && next_action.trim().len() >= 8
+                        && !generic_text(reason)
+                        && !generic_text(next_action)
+                }
                 _ => false,
             };
-            if goal.trim().is_empty() || evidence.trim().is_empty() || !structured_ok || !verdict_ok
-            {
+            if !verdict_ok {
                 return Err(Error::Invalid(
-                    "gate needs structured asserted_by_host evidence: command, exit_code matching verdict, output_sha256, evidence; blocked needs reason"
+                    "gate PASS needs 1+ evidence kind/summary/reference; FAIL/BLOCKED need specific reason and next_action"
                         .into(),
                 ));
             }
+            let _lock = crate::safe_write::acquire_lock(workspace, &workspace.join(".agentic"))?;
             let store = crate::persist::Store::open(workspace, ".agentic")?;
-            let mut snap = store.load().unwrap_or_default();
+            let mut snap = store.load()?;
+            let print = fingerprint(goal, input);
+            let attempts = if snap.gate_fingerprint == print {
+                snap.gate_attempts + 1
+            } else {
+                1
+            };
+            if attempts > 3 {
+                return Err(Error::Blocked(
+                    "gate blocked: maximum 3 attempts for this goal/steps".into(),
+                ));
+            }
+            if let Some(host) = asserted_host {
+                snap.asserted_host = host.to_string();
+            }
             snap.gate_verdict = verdict.to_string();
             snap.gate_evidence = redact(&format!(
-                "asserted_by_host command={} exit_code={} output_sha256={} git_head={} summary={}",
-                command,
-                exit_code.unwrap_or(-1),
-                output_sha,
-                input.get("git_head").and_then(Value::as_str).unwrap_or(""),
-                evidence
+                "asserted_by_host evidence=[{}] reason={} next_action={}",
+                evidence.join("; "),
+                reason,
+                next_action
             ))
             .chars()
             .take(500)
@@ -400,13 +548,17 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|d| d.as_secs())
                 .unwrap_or(0);
-            snap.gate_fingerprint = fingerprint(goal, input);
+            snap.gate_fingerprint = print.clone();
+            snap.gate_attempts = attempts;
             store.save(&snap)?;
             Ok(obj(vec![
                 ("command", text("gate")),
                 ("goal", text(goal)),
                 ("verdict", text(verdict)),
-                ("evidence", text(evidence)),
+                ("evidence_count", num(evidence.len() as u64)),
+                ("fingerprint", text(&print)),
+                ("fingerprint_kind", text("fnv1a64-non-cryptographic")),
+                ("attempts", num(attempts)),
                 ("record", text("asserted_by_host")),
             ]))
         }
@@ -414,13 +566,14 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
             let goal = req_str(input, "goal")?;
             let verdict = req_str(input, "verdict")?;
             let next = req_str(input, "next")?;
+            validate_steps(input)?;
             if verdict != "pass" {
                 return Err(Error::Blocked(format!(
                     "handoff blocked: gate verdict {verdict}, no DONE marker"
                 )));
             }
             let store = crate::persist::Store::open(workspace, ".agentic")?;
-            let snap = store.load().unwrap_or_default();
+            let snap = store.load()?;
             if snap.gate_verdict.is_empty() {
                 return Err(Error::Blocked("handoff blocked: no recorded gate".into()));
             }
@@ -430,7 +583,7 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
                     snap.gate_verdict
                 )));
             }
-            if !snap.gate_fingerprint.starts_with("sha256:") {
+            if !snap.gate_fingerprint.starts_with("fnv1a64:") {
                 return Err(Error::Blocked(
                     "handoff blocked: old fingerprint record, rerun gate".into(),
                 ));
@@ -461,6 +614,8 @@ fn dispatch(command: &str, workspace: &Path, input: &Value) -> Result<Value> {
                 ("command", text("handoff")),
                 ("goal", text(goal)),
                 ("marker", text(&format!("DONE -> NEXT {next}"))),
+                ("fingerprint", text(&snap.gate_fingerprint)),
+                ("fingerprint_kind", text("fnv1a64-non-cryptographic")),
                 ("record", text("asserted_by_host")),
                 ("next", text(next)),
             ]))
@@ -488,11 +643,8 @@ fn allowed_fields(command: &str) -> Option<&'static [&'static str]> {
             "steps",
             "verdict",
             "evidence",
-            "command",
-            "exit_code",
-            "output_sha256",
             "reason",
-            "git_head",
+            "next_action",
         ],
         "handoff" => &["goal", "steps", "verdict", "next"],
         _ => return None,
@@ -510,8 +662,8 @@ fn validate(command: &str, input: &Value) -> Result<()> {
             return Err(Error::Invalid(format!("unknown field: {name}")));
         }
         let ok = match name.as_str() {
-            "budget_tokens" | "exit_code" => matches!(value, Value::Number(n) if *n >= 0.0),
-            "items" | "files" | "paths" | "tags" | "steps" => {
+            "budget_tokens" => matches!(value, Value::Number(n) if *n >= 0.0),
+            "items" | "files" | "paths" | "tags" | "steps" | "evidence" => {
                 matches!(value, Value::Array(_))
             }
             _ => matches!(value, Value::String(_)),
@@ -527,7 +679,30 @@ fn validate(command: &str, input: &Value) -> Result<()> {
     }
     Ok(())
 }
+/// Mask every string in a result value with the shared redactor,
+/// before JSON encoding, so line/header semantics stay intact.
+fn redact_value(value: &Value) -> Value {
+    match value {
+        Value::String(text) => Value::String(redact(text)),
+        Value::Array(items) => Value::Array(items.iter().map(redact_value).collect()),
+        Value::Object(fields) => Value::Object(
+            fields
+                .iter()
+                .map(|(key, item)| (redact(key), redact_value(item)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
 pub fn run(command: &str, workspace: &Path, input_json: &str) -> (i32, String) {
+    run_with_host(command, workspace, input_json, None)
+}
+pub fn run_with_host(
+    command: &str,
+    workspace: &Path,
+    input_json: &str,
+    asserted_host: Option<&str>,
+) -> (i32, String) {
     if input_json.len() > MAX_INPUT_BYTES {
         return (
             2,
@@ -536,12 +711,12 @@ pub fn run(command: &str, workspace: &Path, input_json: &str) -> (i32, String) {
     }
     let result = json::parse(input_json).and_then(|input| {
         validate(command, &input)?;
-        dispatch(command, workspace, &input)
+        dispatch(command, workspace, &input, asserted_host)
     });
     match result {
         Ok(value) => (
             0,
-            redact(&json::stringify(&value).unwrap_or_else(|_| "{}".into())),
+            json::stringify(&redact_value(&value)).unwrap_or_else(|_| "{}".into()),
         ),
         Err(error) => {
             let code = match &error {

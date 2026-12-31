@@ -14,7 +14,7 @@ use crate::budget::estimate_tokens;
 use crate::error::action_hash;
 use crate::error::{Error, Result};
 use crate::json::{parse, stringify, Value};
-use crate::redact::redact;
+use crate::redact::{contains_private_key, redact};
 
 // ============================ SETTINGS ============================
 pub const MAX_RECALL_ITEMS: usize = 8;
@@ -48,8 +48,13 @@ impl Memory {
         if normalized.is_empty() || normalized.chars().count() > MAX_TEXT_CHARS {
             return Err(Error::Invalid("memory text empty or too long".into()));
         }
-        if redact(&normalized) != normalized {
+        if contains_private_key(&normalized) || redact(&normalized) != normalized {
             return Err(Error::Denied("secret-like text is never stored".into()));
+        }
+        for tag in tags {
+            if contains_private_key(tag) || redact(tag) != *tag {
+                return Err(Error::Denied("secret-like tag is never stored".into()));
+            }
         }
         let hash = hash_of(&normalized);
         if self.load()?.iter().any(|record| record.hash == hash) {
@@ -78,7 +83,11 @@ impl Memory {
         };
         let mut records = Vec::new();
         for line in text.lines().filter(|l| !l.trim().is_empty()) {
-            if let Some(record) = from_line(line) {
+            if let Some(mut record) = from_line(line) {
+                // Legacy records written before the shared redactor
+                // are masked on read; never re-exposed or duplicated.
+                record.text = redact(&record.text);
+                record.tags = record.tags.iter().map(|tag| redact(tag)).collect();
                 records.push(record);
             }
         }

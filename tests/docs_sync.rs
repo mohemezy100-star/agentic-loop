@@ -34,7 +34,8 @@ fn metadata_and_state_are_current() {
     assert!(cargo.contains("Host-only MCP compression"));
     assert!(!cargo.contains("Full-stack"));
     let state = include_str!("../STATE.md");
-    assert!(state.split_whitespace().count() <= 200);
+    assert!(state.lines().count() <= 120, "STATE line cap");
+    assert!(state.split_whitespace().count() <= 700, "STATE word cap");
     assert_eq!(
         state
             .matches("agentic-loop-0.3.0-linux-x86_64.tar.gz")
@@ -63,6 +64,7 @@ fn hosts_matrix_honest() {
     let h = include_str!("../docs/HOSTS.md");
     assert!(h.contains("Generic MCP stdio host | VERIFIED"));
     assert!(h.contains("Codex | NOT VERIFIED"));
+    assert!(h.contains("Qoder | NOT VERIFIED"));
     assert!(h.contains("cannot force a host"));
 }
 

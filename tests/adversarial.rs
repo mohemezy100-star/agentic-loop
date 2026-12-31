@@ -59,7 +59,10 @@ fn no_operational_surfaces_in_source() {
 #[test]
 fn mcp_malformed_bounded() {
     let dir = PathBuf::from(".");
-    let mut session = Session { initialized: true };
+    let mut session = Session {
+        initialized: true,
+        asserted_host: None,
+    };
     let response = handle_line_session("not json", &dir, &mut session).unwrap_or_default();
     assert!(response.contains("error"));
 }
@@ -124,7 +127,7 @@ fn schemas_14_tools_and_invalid_args_no_mutation() {
 
 #[test]
 fn redaction_all_families_absent() {
-    use agentic_loop::error::redact;
+    use agentic_loop::redact::redact;
     let cases = [
         "sk-FAKEEXAMPLE123456",
         "sk-proj-FAKEEXAMPLE123456",
@@ -154,13 +157,13 @@ fn redaction_all_families_absent() {
     for case in cases {
         let out = redact(case);
         assert!(!out.contains("FAKEEXAMPLE"), "{case} -> {out}");
-        assert!(out.contains("<redacted>"), "{case} -> {out}");
+        assert!(out.contains("[REDACTED]"), "{case} -> {out}");
     }
     let key = "-----BEGIN PRIVATE KEY-----\nFAKEEXAMPLE123\n-----END PRIVATE KEY-----";
     assert!(!redact(key).contains("FAKEEXAMPLE"));
     assert_eq!(
         redact(r#"{"password":"FAKEEXAMPLE123"}"#),
-        r#"{"password":"<redacted>"}"#
+        r#"{"password":"[REDACTED]"}"#
     );
     // No false positives.
     assert_eq!(redact("token count is 42"), "token count is 42");

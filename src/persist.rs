@@ -3,8 +3,9 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use crate::error::{redact, Error, Result};
+use crate::error::{Error, Result};
 use crate::json::{self, Value};
+use crate::redact::redact;
 
 // ============================ SETTINGS ============================
 pub const SCHEMA_VERSION: u64 = 1;
@@ -20,6 +21,8 @@ pub struct Snapshot {
     pub gate_evidence: String,
     pub gate_unix: u64,
     pub gate_fingerprint: String,
+    pub gate_attempts: u64,
+    pub asserted_host: String,
 }
 
 pub struct Store {
@@ -91,16 +94,21 @@ impl Store {
                 .to_string()
         };
         Ok(Snapshot {
-            state_text,
-            memory,
+            state_text: redact(&state_text),
+            memory: memory.iter().map(|item| redact(item)).collect(),
             rendered_hash,
             gate_verdict: get_str("gate_verdict"),
-            gate_evidence: get_str("gate_evidence"),
+            gate_evidence: redact(&get_str("gate_evidence")),
             gate_unix: match root.get("gate_unix") {
                 Some(Value::Number(n)) => *n as u64,
                 _ => 0,
             },
             gate_fingerprint: get_str("gate_fingerprint"),
+            asserted_host: redact(&get_str("asserted_host")),
+            gate_attempts: match root.get("gate_attempts") {
+                Some(Value::Number(n)) if *n >= 0.0 => *n as u64,
+                _ => 0,
+            },
         })
     }
 
@@ -127,6 +135,14 @@ impl Store {
             (
                 "gate_fingerprint".into(),
                 Value::String(snapshot.gate_fingerprint.clone()),
+            ),
+            (
+                "gate_attempts".into(),
+                Value::Number(snapshot.gate_attempts as f64),
+            ),
+            (
+                "asserted_host".into(),
+                Value::String(redact(&snapshot.asserted_host)),
             ),
             (
                 "memory".into(),

@@ -63,8 +63,15 @@ pub fn write_atomic(workspace: &Path, target: &Path, body: &str) -> Result<()> {
     };
     let result = file
         .write_all(body.as_bytes())
+        .and_then(|()| file.sync_all())
         .map_err(Error::from)
         .and_then(|()| std::fs::rename(&tmp, &target).map_err(Error::from));
+    #[cfg(unix)]
+    if result.is_ok() {
+        if let Ok(dir) = std::fs::File::open(parent) {
+            let _ = dir.sync_all();
+        }
+    }
     if result.is_err() {
         let _ = std::fs::remove_file(&tmp);
     }
@@ -79,5 +86,43 @@ pub fn append_checked(workspace: &Path, target: &Path, line: &str) -> Result<()>
         .append(true)
         .open(&target)
         .map_err(Error::from)?;
-    writeln!(file, "{line}").map_err(Error::from)
+    writeln!(file, "{line}")
+        .and_then(|()| file.sync_all())
+        .map_err(Error::from)
+}
+
+/// Cross-process write lock: exclusive lock file, bounded spin.
+/// Held only around load-modify-save; removed on drop. A crashed
+/// holder leaves a stale lock that fails closed after the spin.
+pub struct WriteLock {
+    path: PathBuf,
+}
+
+impl Drop for WriteLock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+pub fn acquire_lock(workspace: &Path, dir: &Path) -> Result<WriteLock> {
+    let root = workspace.canonicalize().map_err(Error::from)?;
+    std::fs::create_dir_all(dir).map_err(Error::from)?;
+    if dir.is_symlink() || !dir.canonicalize().map_err(Error::from)?.starts_with(&root) {
+        return Err(Error::Denied("lock path escapes workspace".into()));
+    }
+    let path = dir.join(".agentic-write.lock");
+    for _ in 0..200 {
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(_) => return Ok(WriteLock { path }),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Err(Error::Blocked("write lock held by another process".into()))
 }
