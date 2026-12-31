@@ -1,0 +1,313 @@
+2026-04-18T02:58:11.204Z INFO  gateway::boot build=0.9.4 profile=release listeners=3 region=eu-west
+2026-04-18T02:58:11.391Z INFO  gateway::config loaded routes=148 upstreams=22 feature_flags=11
+2026-04-18T02:58:12.017Z WARN  gateway::health upstream=search-primary probe_ms=612 threshold_ms=500 attempt=1
+2026-04-18T02:58:12.440Z INFO  scheduler::tick jobs_due=4 jobs_deferred=1 next_wakeup_s=30
+2026-04-18T02:58:13.882Z DEBUG cache::warm entries=18240 hit_ratio=0.91 evictions=0 shard=2
+2026-04-18T02:58:14.105Z INFO  api::access method=GET path=/v2/catalog/items status=200 duration_ms=38 bytes=9120
+2026-04-18T02:58:14.770Z INFO  api::access method=POST path=/v2/orders status=201 duration_ms=121 bytes=1844
+2026-04-18T02:58:15.203Z DEBUG db::pool active=14 idle=26 waiting=0 checkout_ms=3
+2026-04-18T02:58:16.519Z WARN  gateway::health upstream=search-primary probe_ms=904 threshold_ms=500 attempt=2
+2026-04-18T02:58:17.006Z ERROR incident INC-2093 opened severity=sev2 trigger=upstream_latency owner=oncall-platform
+2026-04-18T02:58:17.412Z INFO  incident::timeline paging_acknowledged responder=primary elapsed_s=6 channel=ops-bridge
+2026-04-18T02:58:18.930Z WARN  api::latency route=/v2/search p50_ms=211 p95_ms=733 p99 latency 842 ms samples=482
+2026-04-18T02:58:19.114Z INFO  api::access method=GET path=/v2/search?q=trail+shoes status=200 duration_ms=688 bytes=22140
+2026-04-18T02:58:20.650Z DEBUG retry::policy upstream=search-primary backoff_ms=250 jitter_ms=41 max_attempts=3
+2026-04-18T02:58:21.227Z INFO  worker::pool threads=16 active=11 queued_tasks=38 completed_1m=904
+2026-04-18T02:58:22.804Z WARN  db::slow_query table=inventory_index rows_examined=88210 duration_ms=431 plan=seq_scan
+2026-04-18T02:58:23.390Z INFO  api::access method=GET path=/healthz status=200 duration_ms=2 bytes=15
+2026-04-18T02:58:24.961Z ERROR upstream::client search-primary read_timeout after_ms=2000 request_id=req-8841
+2026-04-18T02:58:25.118Z WARN  circuit_breaker::state upstream=search-primary state=half_open failures=7 successes=1
+2026-04-18T02:58:26.503Z DEBUG dns::resolve host=search-primary.internal answers=3 ttl_s=20 elapsed_ms=9
+2026-04-18T02:58:27.774Z INFO  load_balancer::shift weight search-primary=40 search-secondary=60 reason=latency
+2026-04-18T02:58:28.209Z INFO  api::access method=GET path=/v2/search?q=rain+jacket status=200 duration_ms=512 bytes=19702
+2026-04-18T02:58:29.631Z WARN  queue::consumer topic=order-events lag_messages=1840 oldest_age_s=47 partitions=12
+2026-04-18T02:58:30.845Z DEBUG metrics::flush series=1240 dropped=0 scrape_duration_ms=18
+2026-04-18T02:58:31.402Z INFO  deploy::watcher release=2026.04.18-3 stage=canary traffic_pct=10 errors_5m=3
+2026-04-18T02:59:02.118Z INFO  api::access method=PUT path=/v2/carts/7719/items status=200 duration_ms=96 bytes=642
+2026-04-18T02:59:03.556Z WARN  cache::pressure shard=5 memory_pct=87 evictions_1m=3912 policy=allkeys-lru
+2026-04-18T02:59:04.201Z DEBUG search::planner query_terms=4 filters=3 estimated_docs=120400 planner_ms=14
+2026-04-18T02:59:05.977Z ERROR search::shard shard=9 timeout_ms=1500 partial_results=true docs_returned=41
+2026-04-18T02:59:06.330Z INFO  api::access method=GET path=/v2/search?q=wool+socks status=206 duration_ms=1490 bytes=8110
+2026-04-18T02:59:07.664Z WARN  gateway::saturation in_flight=812 limit=1000 rejected_1m=0 accept_queue=64
+2026-04-18T02:59:08.219Z INFO  scheduler::job name=price-refresh started shard=eu-west batch=2200
+2026-04-18T02:59:09.801Z DEBUG gc::pause young_ms=18 old_ms=0 heap_used_mb=1410 heap_max_mb=4096
+2026-04-18T02:59:10.442Z INFO  scheduler::job name=price-refresh progress processed=1400 updated=97 skipped=12
+2026-04-18T02:59:11.095Z WARN  db::replication replica=eu-west-2 lag_bytes=48120320 lag_s=19 primary=eu-west-1
+2026-04-18T02:59:12.710Z INFO  api::access method=DELETE path=/v2/carts/7719/items/44 status=204 duration_ms=57 bytes=0
+2026-04-18T02:59:13.288Z ERROR worker::task task=index-rebuild shard=9 failed attempt=2 reason=shard_timeout
+2026-04-18T02:59:13.301Z ERROR worker::task stack trace follows for task=index-rebuild
+    at search::index::rebuild_shard (src/search/index.rs:412:9)
+    at worker::executor::run_task (src/worker/executor.rs:188:17)
+    at worker::pool::dispatch (src/worker/pool.rs:96:5)
+    at std::thread::spawn::{{closure}} (library/std/src/thread/mod.rs:902:19)
+2026-04-18T02:59:14.620Z INFO  worker::task task=index-rebuild rescheduled delay_s=60 priority=normal
+2026-04-18T02:59:15.174Z DEBUG http::client pool=search idle_connections=8 reused=31 new=2 closed=1
+2026-04-18T02:59:16.903Z WARN  api::rate_limit client_tier=partner requests_1m=4820 limit_1m=5000 throttled=14
+2026-04-18T02:59:17.455Z INFO  billing::invoice batch=inv-2026-0418 issued=318 failed=2 currency=EUR
+2026-04-18T02:59:18.032Z INFO  api::access method=GET path=/v2/users/me/orders status=200 duration_ms=143 bytes=5602
+2026-04-18T02:59:19.688Z DEBUG feature::eval flag=new-ranking enabled=true bucket=37 subject=anonymous
+2026-04-18T02:59:20.240Z WARN  search::ranking model=rank-v18 fallback=rank-v17 reason=feature_missing count_1m=206
+2026-04-18T02:59:21.817Z INFO  deploy::watcher release=2026.04.18-3 canary_errors_pct=1.9 baseline_pct=0.4 verdict=hold
+2026-04-18T02:59:22.391Z ERROR gateway::upstream status=503 upstream=search-primary path=/v2/search duration_ms=2004
+2026-04-18T02:59:23.104Z INFO  load_balancer::shift weight search-primary=20 search-secondary=80 reason=error_rate
+2026-04-18T02:59:24.759Z WARN  queue::consumer topic=order-events lag_messages=3925 oldest_age_s=96 partitions=12
+2026-04-18T03:00:01.512Z INFO  ops::note responder=primary hypothesis=canary_ranking_change correlated=true
+2026-04-18T03:00:03.884Z DEBUG trace::sample trace_id=tr-55190 spans=23 root=POST_/v2/checkout sampled=true
+2026-04-18T03:00:05.226Z INFO  api::access method=POST path=/v2/checkout status=200 duration_ms=264 bytes=2218
+2026-04-18T03:00:06.941Z WARN  payment::gateway provider=card-network latency_ms=1180 status=approved retries=1
+2026-04-18T03:00:08.307Z INFO  inventory::reserve sku=SHOE-441 size=42 warehouse=ams-2 result=reserved hold_min=15
+2026-04-18T03:00:09.775Z DEBUG email::render template=order-confirmation locale=nl-NL render_ms=22
+2026-04-18T03:00:11.140Z INFO  email::send template=order-confirmation queued=true provider=mail-relay
+2026-04-18T03:00:12.618Z WARN  search::shard shard=9 cpu_pct=96 io_wait_pct=18 load_avg_1m=7.42
+2026-04-18T03:00:14.093Z ERROR search::shard shard=9 merge_stalled segment_count=214 oldest_segment_mb=812
+2026-04-18T03:00:15.501Z INFO  ops::note responder=secondary checking shard host disk and merge queue
+2026-04-18T03:00:17.266Z DEBUG host::disk mount=/data used_pct=78 free_gb=164 write_iops=3910 read_iops=8840
+2026-04-18T03:00:18.812Z WARN  host::memory pressure=moderate swap_used_mb=0 page_faults_1m=18220
+2026-04-18T03:00:20.374Z INFO  api::access method=GET path=/v2/products/88410 status=200 duration_ms=61 bytes=4811
+2026-04-18T03:00:21.930Z INFO  api::access method=GET path=/v2/products/88411/reviews status=200 duration_ms=88 bytes=12044
+2026-04-18T03:00:23.447Z DEBUG cdn::purge paths=14 regions=6 duration_ms=340 status=accepted
+2026-04-18T03:00:24.990Z WARN  gateway::tls handshake_failures_1m=9 version=tls1.2 clients=legacy-mobile
+2026-04-18T03:01:02.331Z INFO  test::runner suite=checkout starting tests=64 parallel=8 seed=41822
+2026-04-18T03:01:03.105Z DEBUG test::fixture database=ephemeral migrations=42 seed_rows=1200
+test checkout::cart_totals_include_tax ... ok
+test checkout::discount_code_applies_once ... ok
+test checkout::expired_hold_releases_inventory ... ok
+test checkout::partial_refund_rounding ... ok
+test checkout::address_validation_rejects_empty_postcode ... ok
+test checkout::gift_wrap_fee_is_optional ... ok
+test checkout::concurrent_reservation_race ... FAILED
+test checkout::invoice_number_sequence ... ok
+failures:
+---- checkout::concurrent_reservation_race stdout ----
+thread 'checkout::concurrent_reservation_race' panicked at tests/checkout.rs:317:5:
+assertion `left == right` failed: expected one winner for the last unit
+  left: 2
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test result: FAILED. 63 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.42s
+2026-04-18T03:01:22.610Z WARN  ci::pipeline job=checkout-tests result=failed duration_s=74 artifact=logs-41822
+2026-04-18T03:01:24.018Z INFO  ops::note test failure looks unrelated to search latency, filed for morning triage
+2026-04-18T03:01:25.764Z DEBUG search::query_cache entries=44120 hit_ratio=0.63 invalidations_1m=918
+2026-04-18T03:01:27.190Z WARN  api::latency route=/v2/search p50_ms=318 p95_ms=1104 samples=611 window_s=60
+2026-04-18T03:01:28.835Z ERROR api::latency route=/v2/search tail_budget_ms=650 breach=true window_s=60
+2026-04-18T03:01:30.402Z INFO  incident::timeline latency budget breach confirmed on search route
+2026-04-18T03:01:31.977Z DEBUG db::query fingerprint=select_orders_by_user duration_ms=84 rows=25
+2026-04-18T03:01:33.514Z INFO  api::access method=GET path=/v2/orders/771204 status=200 duration_ms=92 bytes=3104
+2026-04-18T03:01:35.061Z DEBUG network::interface rx_mbps=842 tx_mbps=619 retransmits_1m=214 drops=0
+2026-04-18T03:01:36.728Z INFO  ops::note draining new search traffic away from the degraded shard host
+2026-04-18T03:01:38.295Z INFO  load_balancer::drain target=search-shard-9 grace_s=120 new_connections=false
+2026-04-18T03:01:39.861Z WARN  queue::consumer topic=index-updates lag_messages=7210 oldest_age_s=183
+2026-04-18T03:01:41.408Z ERROR queue::producer topic=index-updates publish_timeout_ms=3000 retries=2
+2026-04-18T03:01:42.975Z DEBUG queue::broker partition=7 leader=broker-3 in_sync_replicas=3 under_replicated=0
+2026-04-18T03:01:44.522Z INFO  api::access method=GET path=/v2/search?q=waterproof+boots status=200 duration_ms=731 bytes=18330
+2026-04-18T03:01:46.089Z INFO  api::access method=GET path=/v2/search?q=merino+base+layer status=200 duration_ms=694 bytes=17412
+2026-04-18T03:01:47.656Z WARN  cache::stampede key_group=search-facets waiters=84 recompute_ms=920
+2026-04-18T03:01:49.223Z DEBUG cache::lock wait_ms=412 holders=1 key_group=search-facets
+2026-04-18T03:01:50.790Z INFO  search::facets rebuilt categories=38 brands=112 duration_ms=918
+2026-04-18T03:01:52.357Z INFO  scheduler::job name=sitemap-refresh completed urls=84210 duration_s=96
+2026-04-18T03:01:53.924Z WARN  storage::object bucket=product-images put_latency_ms=640 retries=1
+2026-04-18T03:01:55.491Z INFO  media::thumbnail sku=JACKET-209 variants=4 duration_ms=381 format=webp
+2026-04-18T03:01:57.058Z DEBUG recommendation::model version=rec-31 candidates=240 rerank_ms=47
+2026-04-18T03:01:58.625Z INFO  api::access method=GET path=/v2/recommendations status=200 duration_ms=129 bytes=6930
+2026-04-18T03:02:00.192Z WARN  gateway::health upstream=search-secondary probe_ms=388 threshold_ms=500 attempt=1
+2026-04-18T03:02:01.759Z INFO  incident::timeline secondary search cluster absorbing shifted traffic
+2026-04-18T03:02:03.326Z DEBUG autoscaler::evaluate service=search desired=14 current=12 cpu_target_pct=65
+2026-04-18T03:02:04.893Z INFO  autoscaler::scale service=search from=12 to=14 reason=cpu_and_queue
+2026-04-18T03:02:06.460Z INFO  container::start image=search:2026.04.18-2 instance=search-14 readiness=pending
+2026-04-18T03:02:08.027Z DEBUG container::probe instance=search-14 path=/ready status=503 elapsed_s=4
+2026-04-18T03:02:09.594Z INFO  container::probe instance=search-14 path=/ready status=200 elapsed_s=11
+2026-04-18T03:02:11.161Z WARN  deploy::watcher canary still held, automatic promotion paused by incident
+2026-04-18T03:02:12.728Z INFO  ops::note comparing canary and baseline error budgets before deciding
+2026-04-18T03:02:14.295Z DEBUG experiment::assignment experiment=ranking-v18 variant=canary share_pct=10
+2026-04-18T03:02:15.862Z ERROR search::ranking feature_store stale_age_s=420 max_age_s=120 fallback=true
+2026-04-18T03:02:17.429Z WARN  feature_store::sync source=warehouse rows=812400 duration_s=214 lag_s=420
+2026-04-18T03:02:19.996Z INFO  warehouse::job name=feature-export stage=transform rows_out=812400
+2026-04-18T03:02:21.563Z DEBUG warehouse::job name=feature-export partitions=24 skew_ratio=1.8
+2026-04-18T03:02:23.130Z INFO  api::access method=POST path=/v2/search/feedback status=202 duration_ms=44 bytes=128
+2026-04-18T03:02:24.697Z WARN  abuse::filter signals=velocity,device_mismatch action=challenge count_1m=27
+2026-04-18T03:02:26.264Z INFO  fraud::review queue=manual-review pending=18 oldest_min=42
+2026-04-18T03:02:27.831Z DEBUG sessions::store active_sessions=28140 writes_1m=3910 reads_1m=18420
+2026-04-18T03:02:29.398Z INFO  api::access method=GET path=/v2/account/preferences status=200 duration_ms=73 bytes=902
+2026-04-18T03:02:30.965Z WARN  notification::push provider=apns failures_1m=6 retry_queue=44
+2026-04-18T03:02:32.532Z INFO  notification::push delivered_1m=1284 opened_1m=391 platform_mix=ios,android
+2026-04-18T03:02:34.099Z DEBUG websocket::connections active=3912 messages_1m=48210 reconnects_1m=118
+2026-04-18T03:02:35.666Z INFO  presence::heartbeat rooms=812 users_online=2904 region=eu-west
+2026-04-18T03:02:37.233Z WARN  search::shard shard=9 segment_count=209 merge_progress_pct=12 eta_min=38
+2026-04-18T03:02:38.800Z INFO  ops::note merge will not finish soon enough, preparing traffic shift and restart plan
+2026-04-18T03:02:40.367Z DEBUG backup::snapshot volume=search-data-9 size_gb=412 incremental=true
+2026-04-18T03:02:41.934Z INFO  backup::snapshot completed duration_s=188 checksum_verified=true
+2026-04-18T03:02:43.501Z WARN  gateway::saturation in_flight=764 limit=1000 rejected_1m=3 accept_queue=41
+2026-04-18T03:02:45.068Z INFO  api::access method=GET path=/v2/search?q=daypack+20l status=200 duration_ms=604 bytes=15984
+2026-04-18T03:02:46.635Z INFO  api::access method=GET path=/v2/search?q=climbing+rope status=200 duration_ms=577 bytes=14820
+2026-04-18T03:02:48.202Z DEBUG ranking::explain query=climbing+rope top_doc=88412 score=18.42 boosts=brand,stock
+2026-04-18T03:02:49.769Z WARN  inventory::sync warehouse=ams-2 delayed_min=14 skus_pending=2841
+2026-04-18T03:02:51.336Z INFO  inventory::sync warehouse=ams-2 caught_up=true skus_updated=2841 duration_s=74
+2026-04-18T03:02:52.903Z ERROR shipping::carrier label_failed order=ord-771204 reason=address_unverified retryable=true
+2026-04-18T03:02:54.470Z INFO  shipping::carrier label_retried order=ord-771204 result=queued carrier=parcel-eu
+2026-04-18T03:02:56.037Z DEBUG address::verify country=NL postcode_format=valid city_match=true
+2026-04-18T03:02:57.604Z INFO  returns::intake parcels=64 damaged=1 relabelled=3 warehouse=ams-2
+2026-04-18T03:02:59.171Z WARN  queue::consumer topic=order-events lag_messages=5102 oldest_age_s=121
+2026-04-18T03:03:00.738Z INFO  queue::consumer topic=order-events scaling consumers from=8 to=12
+2026-04-18T03:03:02.305Z DEBUG queue::consumer partition_assignment rebalanced=true duration_ms=812
+2026-04-18T03:03:03.872Z INFO  order::events processed_1m=3918 duplicates_dropped=14 dead_letter=0
+2026-04-18T03:03:05.439Z WARN  db::pool waiting=6 active=38 idle=2 checkout_ms=214
+2026-04-18T03:03:07.006Z INFO  db::pool expanded max_connections from=40 to=56 reason=waiting_queue
+2026-04-18T03:03:08.573Z INFO  node worker-17 reported shard=9 cpu_pct=97 merge_queue=14 status=degraded
+2026-04-18T03:03:10.140Z WARN  queue::depth queue depth peaked at 12904 messages topic=index-updates
+2026-04-18T03:03:11.707Z WARN  cache::pressure shard=5 memory_pct=84 evictions_1m=2810
+2026-04-18T03:03:13.274Z INFO  cache::rebalance shard=5 keys_moved=18240 duration_s=41 errors=0
+2026-04-18T03:03:14.841Z DEBUG config::reload source=watcher changed_keys=2 restart_required=false
+2026-04-18T03:03:16.408Z INFO  config::reload applied search_timeout_ms=1800 retry_budget_pct=8
+2026-04-18T03:03:17.975Z WARN  circuit_breaker::state upstream=search-primary state=open failures=18 successes=0
+2026-04-18T03:03:19.542Z INFO  load_balancer::shift weight search-primary=0 search-secondary=100 reason=breaker_open
+2026-04-18T03:03:21.109Z INFO  incident::timeline all search traffic now served by secondary cluster
+2026-04-18T03:03:22.676Z DEBUG search::secondary shards=12 replicas=2 docs=48120440 query_ms_p50=164
+2026-04-18T03:03:24.243Z INFO  api::access method=GET path=/v2/search?q=insulated+flask status=200 duration_ms=402 bytes=13966
+2026-04-18T03:03:25.810Z INFO  api::access method=GET path=/v2/search?q=trail+running+shoes status=200 duration_ms=438 bytes=20118
+2026-04-18T03:03:27.377Z WARN  api::latency route=/v2/search p50_ms=246 p95_ms=812 samples=702 window_s=60
+2026-04-18T03:03:28.944Z INFO  ops::note latency improving after shift, still above budget on tail
+2026-04-18T03:03:30.511Z DEBUG host::cpu steal_pct=2 user_pct=71 system_pct=14 iowait_pct=9
+2026-04-18T03:03:32.078Z WARN  host::disk latency_p95_ms=38 mount=/data queue_depth=64
+2026-04-18T03:03:33.645Z ERROR search::merge aborted shard=9 reason=segment_lock_held duration_s=912
+2026-04-18T03:03:35.212Z ERROR search::merge stack trace follows for shard=9
+    at search::merge::acquire_segment_lock (src/search/merge.rs:231:13)
+    at search::merge::run_merge_cycle (src/search/merge.rs:104:9)
+    at search::shard::background_loop (src/search/shard.rs:58:21)
+    at std::thread::spawn::{{closure}} (library/std/src/thread/mod.rs:902:19)
+2026-04-18T03:03:36.779Z INFO  ops::note stale merge lock identified as the stall, safe to restart shard process
+2026-04-18T03:03:38.346Z INFO  service::restart target=search-shard-9 mode=graceful drain_timeout_s=90
+2026-04-18T03:03:39.913Z DEBUG service::drain in_flight=118 completed=94 remaining=24 elapsed_s=12
+2026-04-18T03:03:41.480Z INFO  service::drain in_flight=0 completed=118 elapsed_s=27 status=clean
+2026-04-18T03:03:43.047Z WARN  service::stop target=search-shard-9 signal=term grace_s=30
+2026-04-18T03:03:44.614Z INFO  service::stopped target=search-shard-9 exit_code=0 uptime_h=311
+2026-04-18T03:03:46.181Z INFO  service::start target=search-shard-9 version=2026.04.18-2 config=search-shard.toml
+2026-04-18T03:03:47.748Z DEBUG search::shard loading segments=209 docs=4012844 recovery=journal_replay
+2026-04-18T03:03:49.315Z INFO  search::shard journal_replayed entries=18420 duration_s=9 corrupt=0
+2026-04-18T03:03:50.882Z WARN  search::shard warmup queries=200 cache_hit_ratio=0.41
+2026-04-18T03:03:52.449Z INFO  search::shard warmup complete cache_hit_ratio=0.78 probe_ms=296
+2026-04-18T03:03:54.016Z INFO  gateway::health upstream=search-primary probe_ms=301 threshold_ms=500 attempt=1
+2026-04-18T03:03:55.583Z DEBUG circuit_breaker::probe upstream=search-primary trial_requests=5 successes=5
+2026-04-18T03:03:57.150Z INFO  circuit_breaker::state upstream=search-primary state=closed failures=0
+2026-04-18T03:03:58.717Z INFO  load_balancer::shift weight search-primary=25 search-secondary=75 reason=recovery_probe
+2026-04-18T03:04:00.284Z WARN  queue::consumer topic=index-updates lag_messages=9640 oldest_age_s=244
+2026-04-18T03:04:01.851Z INFO  queue::consumer topic=index-updates scaling consumers from=6 to=14
+2026-04-18T03:04:03.418Z DEBUG index::writer batch_size=800 flush_ms=210 docs_indexed_1m=39140
+2026-04-18T03:04:04.985Z INFO  index::writer catching_up lag_reduction_per_min=3910 eta_min=3
+2026-04-18T03:04:06.552Z INFO  api::access method=GET path=/v2/search?q=hiking+poles status=200 duration_ms=351 bytes=12844
+2026-04-18T03:04:08.119Z INFO  api::access method=GET path=/v2/search?q=sleeping+pad status=200 duration_ms=329 bytes=11702
+2026-04-18T03:04:09.686Z WARN  api::latency route=/v2/search p50_ms=198 p95_ms=621 samples=688 window_s=60
+2026-04-18T03:04:11.253Z INFO  ops::note tail latency back inside budget for two consecutive windows
+2026-04-18T03:04:12.820Z DEBUG deploy::analysis canary_error_pct=0.6 baseline_error_pct=0.4 samples=18420
+2026-04-18T03:04:14.387Z WARN  deploy::watcher canary verdict still hold pending incident review
+2026-04-18T03:04:15.954Z INFO  incident::timeline decision recorded to roll back canary ranking change
+2026-04-18T03:04:17.521Z INFO  deploy::rollback release=2026.04.18-3 target=2026.04.18-2 stage=canary
+2026-04-18T03:04:19.088Z DEBUG deploy::rollback instances_updated=3 instances_pending=1
+2026-04-18T03:04:20.655Z INFO  deploy::rollback instances_updated=4 instances_pending=0 health=passing
+2026-04-18T03:04:22.222Z WARN  feature::flag flag=new-ranking state=disabled scope=canary reason=rollback
+2026-04-18T03:04:23.789Z INFO  search::ranking model=rank-v17 active=true fallback=false
+2026-04-18T03:04:25.356Z DEBUG feature_store::sync lag_s=96 max_age_s=120 status=within_budget
+2026-04-18T03:04:26.923Z INFO  warehouse::job name=feature-export completed rows=812400 duration_s=391
+2026-04-18T03:04:28.490Z INFO  api::access method=POST path=/v2/orders status=201 duration_ms=118 bytes=1790
+2026-04-18T03:04:30.057Z WARN  payment::gateway latency_ms=420 status=approved retries=0
+2026-04-18T03:04:31.624Z INFO  inventory::reserve sku=BOOT-118 size=44 warehouse=ams-2 result=reserved
+2026-04-18T03:04:33.191Z DEBUG email::render template=shipping-notice locale=en-GB render_ms=19
+2026-04-18T03:04:34.758Z INFO  email::send template=shipping-notice queued=true provider=mail-relay
+2026-04-18T03:04:36.325Z WARN  queue::consumer topic=order-events lag_messages=2840 oldest_age_s=68
+2026-04-18T03:04:37.892Z INFO  queue::consumer topic=order-events lag falling consumers=12
+2026-04-18T03:04:39.459Z DEBUG metrics::flush series=1268 dropped=0 scrape_duration_ms=21
+2026-04-18T03:04:41.026Z INFO  test::runner suite=search starting tests=48 parallel=8 seed=41823
+2026-04-18T03:04:42.593Z DEBUG test::fixture index=ephemeral docs=12000 shards=2 replicas=0
+test search::empty_query_returns_facets ... ok
+test search::facet_counts_match_filtered_docs ... ok
+test search::typo_tolerance_two_edits ... ok
+test search::out_of_stock_items_rank_last ... ok
+test search::price_filter_bounds_are_inclusive ... ok
+2026-04-18T03:04:50.000Z INFO  ops::note search suite still running, waiting on ranking cases
+test search::ranking_fallback_when_features_stale ... ok
+test search::shard_timeout_returns_partial_results ... ok
+test search::merge_lock_recovery_after_restart ... ok
+test result: ok. 48 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.87s
+2026-04-18T03:04:53.118Z INFO  ci::pipeline job=search-tests result=passed duration_s=58 artifact=logs-41823
+2026-04-18T03:04:54.685Z WARN  ci::pipeline job=checkout-tests rerun scheduled reason=known_race_investigation
+2026-04-18T03:04:56.252Z INFO  ops::note search tests green including merge lock recovery case
+2026-04-18T03:04:57.819Z DEBUG load_test::profile scenario=search-peak virtual_users=400 ramp_s=60
+2026-04-18T03:04:59.386Z INFO  load_test::result requests=48210 errors=31 p95_ms=588 throughput_rps=803
+2026-04-18T03:05:00.953Z WARN  load_test::result error_rate_pct=0.06 budget_pct=0.50 verdict=pass
+2026-04-18T03:05:02.520Z INFO  gateway::health upstream=search-primary probe_ms=244 threshold_ms=500 attempt=1
+2026-04-18T03:05:04.087Z INFO  load_balancer::shift weight search-primary=50 search-secondary=50 reason=stable_probes
+2026-04-18T03:05:05.654Z DEBUG search::shard shard=9 cpu_pct=58 merge_queue=3 segment_count=181
+2026-04-18T03:05:07.221Z INFO  search::merge shard=9 progress_pct=64 segments_merged=28 errors=0
+2026-04-18T03:05:08.788Z WARN  host::disk latency_p95_ms=19 mount=/data queue_depth=18
+2026-04-18T03:05:10.355Z INFO  api::access method=GET path=/v2/search?q=down+quilt status=200 duration_ms=288 bytes=10914
+2026-04-18T03:05:11.922Z INFO  api::access method=GET path=/v2/search?q=baseball+cap status=200 duration_ms=261 bytes=9840
+2026-04-18T03:05:13.489Z DEBUG cache::warm entries=21480 hit_ratio=0.93 evictions=12 shard=2
+2026-04-18T03:05:15.056Z INFO  scheduler::tick jobs_due=2 jobs_deferred=0 next_wakeup_s=30
+2026-04-18T03:05:16.623Z WARN  db::replication replica=eu-west-2 lag_s=4 lag_bytes=8120440 status=catching_up
+2026-04-18T03:05:18.190Z INFO  db::replication replica=eu-west-2 lag_s=1 status=healthy
+2026-04-18T03:05:19.757Z DEBUG db::pool active=18 idle=38 waiting=0 checkout_ms=4
+2026-04-18T03:05:21.324Z INFO  billing::invoice batch=inv-2026-0418-retry issued=2 failed=0
+2026-04-18T03:05:22.891Z WARN  notification::push failures_1m=1 retry_queue=9 status=recovering
+2026-04-18T03:05:24.458Z INFO  notification::push delivered_1m=1412 opened_1m=428
+2026-04-18T03:05:26.025Z DEBUG websocket::connections active=4108 messages_1m=52140 reconnects_1m=64
+2026-04-18T03:05:27.592Z INFO  presence::heartbeat rooms=846 users_online=3120 region=eu-west
+2026-04-18T03:05:29.159Z WARN  abuse::filter challenged_1m=11 blocked_1m=2 action=challenge
+2026-04-18T03:05:30.726Z INFO  fraud::review pending=14 oldest_min=31 queue=manual-review
+2026-04-18T03:05:32.293Z DEBUG sessions::store active_sessions=29410 writes_1m=4102 reads_1m=20118
+2026-04-18T03:05:33.860Z INFO  api::access method=GET path=/v2/account/orders status=200 duration_ms=81 bytes=4920
+2026-04-18T03:05:35.427Z WARN  queue::consumer topic=index-updates lag_messages=3120 oldest_age_s=74
+2026-04-18T03:05:36.994Z INFO  queue::consumer topic=index-updates lag falling eta_min=1
+2026-04-18T03:05:38.561Z DEBUG index::writer batch_size=800 flush_ms=164 docs_indexed_1m=39140
+2026-04-18T03:05:40.128Z INFO  index::writer caught_up lag_messages=212 oldest_age_s=6
+2026-04-18T03:05:41.695Z WARN  gateway::saturation in_flight=512 limit=1000 rejected_1m=0 accept_queue=9
+2026-04-18T03:05:43.262Z INFO  api::latency route=/v2/search p50_ms=171 p95_ms=498 samples=714 window_s=60
+2026-04-18T03:05:44.829Z INFO  incident::timeline error budget burn rate returned to normal range
+2026-04-18T03:05:46.396Z DEBUG alert::evaluate rule=search-latency state=firing_for_min=47
+2026-04-18T03:05:47.963Z INFO  alert::evaluate rule=search-latency state=resolved value_ms=498 threshold_ms=650
+2026-04-18T03:05:49.530Z WARN  alert::evaluate rule=queue-lag state=pending value_s=74 threshold_s=120
+2026-04-18T03:05:51.097Z INFO  ops::note monitoring one more window before closing the incident
+2026-04-18T03:05:52.664Z DEBUG trace::sample trace_id=tr-55204 spans=19 root=GET_/v2/search sampled=true
+2026-04-18T03:05:54.231Z INFO  api::access method=GET path=/v2/search?q=camp+stove status=200 duration_ms=274 bytes=11208
+2026-04-18T03:05:55.798Z INFO  api::access method=GET path=/v2/search?q=headlamp status=200 duration_ms=249 bytes=10466
+2026-04-18T03:05:57.365Z WARN  cache::pressure shard=5 memory_pct=79 evictions_1m=1204
+2026-04-18T03:05:58.932Z INFO  cache::rebalance shard=5 complete keys_moved=18240 errors=0
+2026-04-18T03:06:00.499Z DEBUG config::watcher heartbeat ok interval_s=15 lag_ms=12
+2026-04-18T03:06:02.066Z INFO  deploy::watcher release=2026.04.18-2 traffic_pct=100 errors_5m=1
+2026-04-18T03:06:03.633Z WARN  deploy::watcher next canary blocked until post-incident review
+2026-04-18T03:06:05.200Z INFO  ops::note follow-up tasks drafted for merge lock watchdog and alerts
+2026-04-18T03:06:06.767Z DEBUG oncall::handoff notes_attached=3 responders_notified=2
+2026-04-18T03:06:08.334Z INFO  incident::timeline customer impact limited to slower search, checkout unaffected
+2026-04-18T03:06:09.901Z INFO  status_page::update component=search state=monitoring message_posted=true
+2026-04-18T03:06:11.468Z WARN  status_page::update component=search previous_state=degraded duration_min=48
+2026-04-18T03:06:13.035Z DEBUG analytics::pipeline events_1m=81240 late_events=391 dropped=0
+2026-04-18T03:06:14.602Z INFO  analytics::pipeline hourly_rollup completed partitions=24 duration_s=142
+2026-04-18T03:06:16.169Z WARN  storage::object bucket=product-images put_latency_ms=288 retries=0
+2026-04-18T03:06:17.736Z INFO  media::thumbnail sku=TENT-552 variants=4 duration_ms=342 format=webp
+2026-04-18T03:06:19.303Z DEBUG recommendation::model candidates=240 rerank_ms=41 cache_hit=true
+2026-04-18T03:06:20.870Z INFO  api::access method=GET path=/v2/recommendations status=200 duration_ms=104 bytes=6712
+2026-04-18T03:06:22.437Z WARN  gateway::tls handshake_failures_1m=3 version=tls1.2 clients=legacy-mobile
+2026-04-18T03:06:24.004Z INFO  gateway::tls handshake_success_1m=18420 failures_pct=0.02
+2026-04-18T03:06:25.571Z DEBUG dns::resolve host=search-secondary.internal answers=3 ttl_s=20 elapsed_ms=7
+2026-04-18T03:06:27.138Z INFO  load_balancer::shift weight search-primary=70 search-secondary=30 reason=normalising
+2026-04-18T03:06:28.705Z INFO  api::access method=GET path=/v2/search?q=ski+goggles status=200 duration_ms=238 bytes=9984
+2026-04-18T03:06:30.272Z WARN  search::shard shard=9 cpu_pct=49 merge_queue=1 segment_count=164
+2026-04-18T03:06:31.839Z INFO  search::merge shard=9 completed segments_merged=45 duration_s=612
+2026-04-18T03:06:33.406Z DEBUG host::cpu user_pct=54 system_pct=11 iowait_pct=4 steal_pct=1
+2026-04-18T03:06:34.973Z INFO  host::disk latency_p95_ms=12 mount=/data used_pct=77
+2026-04-18T03:06:36.540Z WARN  queue::consumer topic=order-events lag_messages=640 oldest_age_s=18
+2026-04-18T03:06:38.107Z INFO  queue::consumer topic=order-events status=healthy consumers=12
+2026-04-18T03:06:39.674Z DEBUG order::events processed_1m=4210 duplicates_dropped=9 dead_letter=0
+2026-04-18T03:06:41.241Z INFO  scheduler::job name=price-refresh completed updated=118 skipped=9
+2026-04-18T03:06:42.808Z WARN  inventory::sync warehouse=ams-2 delayed_min=2 skus_pending=214
+2026-04-18T03:06:44.375Z INFO  inventory::sync warehouse=ams-2 caught_up=true duration_s=31
+2026-04-18T03:06:45.942Z DEBUG shipping::carrier label_queue=18 avg_wait_s=42
+2026-04-18T03:06:47.509Z INFO  shipping::carrier labels_printed_1m=96 failures_1m=0
+2026-04-18T03:06:49.076Z WARN  returns::intake damaged=0 relabelled=1 parcels=38
+2026-04-18T03:06:50.643Z INFO  api::latency route=/v2/search p50_ms=158 p95_ms=441 samples=728 window_s=60
+2026-04-18T03:06:52.210Z INFO  incident::summary rollback at 03:41 UTC recorded in the change log for the canary
+2026-04-18T03:06:53.777Z DEBUG incident::summary error code L-88 mapped to stale merge lock in runbook
+2026-04-18T03:06:55.344Z INFO  incident::timeline monitoring window passed with stable latency and queues
+2026-04-18T03:06:56.911Z INFO  status_page::update component=search state=operational message_posted=true
+2026-04-18T03:06:58.478Z WARN  oncall::reminder post-incident review scheduled within two business days
+2026-04-18T03:07:00.045Z INFO  incident::closed severity=sev2 duration_min=49 followups=4 owner=oncall-platform
+2026-04-18T03:07:01.612Z DEBUG gateway::boot check listeners=3 upstreams_healthy=22 routes=148
+2026-04-18T03:07:03.179Z INFO  api::access method=GET path=/healthz status=200 duration_ms=2 bytes=15

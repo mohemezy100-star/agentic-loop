@@ -1,9 +1,9 @@
 {
-  "_comment": "Generic MCP host example (stdio). Project-local only; never overwrite global user config. Rules: AGENTS.md. State: STATE.md. No secrets.",
+  "_comment": "Generic MCP host example (stdio). Absolute binary and workspace paths; edit both for your machine. Project-local only; never overwrite global user config. Rules: AGENTS.md. State: STATE.md. No secrets.",
   "mcpServers": {
     "agentic-loop": {
-      "command": "./target/release/agentic-loop",
-      "args": []
+      "command": "/home/hatch/workspace/projects/agentic-loop-step01/target/release/agentic-loop",
+      "args": ["--workspace", "/home/hatch/workspace/projects/agentic-loop-step01"]
     }
   }
 }

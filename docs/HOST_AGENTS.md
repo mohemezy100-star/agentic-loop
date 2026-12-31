@@ -170,22 +170,20 @@ The conversion is correct only while all of these hold:
 
 ## Per-agent usage (0.2.0)
 
-Build once: `cargo build --release`. Then install per host:
+Build once: `cargo build --release`. There is no install
+command in 0.3.2; copy the project-local config example per
+host, point `command` at the absolute binary path, keep the
+host wrapper file, then verify read-only:
 
-- Codex: `agentic-loop install <project> --agents codex`
-  (writes `AGENTS.md` + `.codex/config.toml` launching `mcp`).
-- Claude Code: `agentic-loop install <project> --agents claude`
-  (writes `CLAUDE.md` pointer + `.mcp.json`).
-- Gemini: `agentic-loop install <project> --agents gemini`
-  (writes `GEMINI.md` pointer + `.gemini/settings.json`).
-- DeepSeek (text-only tier): `agentic-loop install <project>
-  --agents deepseek`, then paste `agent/DEEPSEEK_SYSTEM.md` as the
-  system entry; it points to `AGENTS.md` + `STATE.md`.
-- Qoder: `agentic-loop install <project> --agents qoder`.
-- Generic MCP host: `agentic-loop install <project> --agents
-  generic`, or launch `./target/release/agentic-loop` directly
-  (see `agent/configs/generic-mcp.json`).
-- Verify any install: `agentic-loop doctor <project>`.
+- Codex (UNVERIFIED): `.codex/config.toml` + `AGENTS.md` wrapper.
+- Claude Code (UNVERIFIED): `.mcp.json` + `CLAUDE.md` wrapper.
+- DeepSeek (UNVERIFIED): `agent/configs/generic-mcp.json` +
+  `agent/DEEPSEEK_SYSTEM.md` wrapper.
+- Qoder (UNVERIFIED): `agent/configs/generic-mcp.json` + `agent/QODER.md`.
+- Generic MCP host (VERIFIED, stdio transport): `agent/configs/generic-mcp.json` +
+  `AGENTS.md` wrapper.
+- Verify: `agentic-loop doctor [--host NAME] [--config PATH]`;
+  any FAIL exits 1 with a fix hint. Doctor edits nothing.
 
 ## Gate evidence (0.2.0, 2026-12-30)
 

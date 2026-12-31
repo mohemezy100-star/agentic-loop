@@ -1,0 +1,39 @@
+# Key facts per category for fact-retention measurement.
+# Format: category<TAB>exact fact text distributed in the corpus file.
+# Synthetic corpus; facts are checked verbatim in compressed output.
+code	retry budget is 7 attempts
+code	cache shard count equals 48
+code	owner: Nadia Qureshi
+code	deadline 2027-03-14
+code	error E-417 means stale lease
+code	max frame size 65536 bytes
+logs	incident INC-2093
+logs	p99 latency 842 ms
+logs	node worker-17
+logs	rollback at 03:41 UTC
+logs	queue depth peaked at 12904
+logs	error code L-88
+documentation	decision D-12 keeps std only
+documentation	retention window is 45 days
+documentation	approver: Tomas Lindqvist
+documentation	review date 2027-01-09
+documentation	limit is 250 requests per minute
+documentation	fallback region is eu-west-3
+chat	budget approved: 18000 credits
+chat	meeting moved to Thursday 15:30
+chat	Priya owns the migration
+chat	freeze starts 2026-11-02
+chat	blocker is the missing audit export
+chat	target version 2.4.1
+english	the lighthouse keeper counted 312 steps
+english	Marta Ellison arrived in 1911
+english	the orchard held 96 plum trees
+english	the train fare was 4 shillings
+english	the map room closed at dusk
+english	nine brass keys
+arabic	عدد الخوادم 24
+arabic	الموعد النهائي 2027-02-18
+arabic	المسؤول: ليلى حسن
+arabic	الحد الأقصى 512 طلبًا
+arabic	خطأ E-903 يعني انتهاء الجلسة
+arabic	نسبة النجاح 98.6 بالمئة

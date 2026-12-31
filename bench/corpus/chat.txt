@@ -1,0 +1,246 @@
+[09:02] Maya: Morning all. Quick reset on the autumn release so we are not carrying three different plans in our heads.
+[09:02] Jon: I have the old plan, the newer plan, and the plan I invented in the shower. Which one wins?
+[09:03] Maya: The one from Friday, with two changes. First, budget approved: 18000 credits for the extra staging capacity and the load test window.
+[09:03] Sam: That is more than I expected. Does that cover the second region as well?
+[09:04] Maya: It covers one region properly and a smaller rehearsal in the other. Not both at full size.
+[09:04] Priya: Good, I would rather rehearse honestly than pretend we tested everything.
+[09:05] Lee: And the customer review?
+[09:05] Maya: Second change: meeting moved to Thursday 15:30 because their operations lead is travelling on Wednesday.
+[09:06] Jon: Thursday afternoon is tight if we want changes before Friday.
+[09:06] Maya: It is, so we need the demo build ready Wednesday evening, not Thursday morning.
+[09:07] Sam: I can freeze the dashboard branch by then if we stop adding charts.
+[09:07] Priya: We agreed no new charts last week.
+[09:08] Sam: We did, then sales asked for the cohort view, then support asked for exports by team.
+[09:08] Lee: The cohort view is useful. The export by team can wait.
+[09:09] Maya: Decision: cohort view stays, team export moves to the next release. Sam, note that in the tracker please.
+[09:09] Sam: Done. I will also close the duplicate request so nobody revives it by accident.
+[09:11] Jon: While we are deciding things, the importer is still failing on the large customer file.
+[09:11] Priya: Which failure? The timeout or the duplicate rows?
+[09:12] Jon: Both, depending on the run. First attempt timed out after twelve minutes. Second attempt finished but created duplicates for about two hundred accounts.
+[09:12] Lee: That sounds like retries are replaying a batch that already landed.
+[09:13] Jon: Exactly. The worker marks the batch complete after writing, but if it crashes before marking, the next worker starts again.
+[09:13] Sam: Could we check account identifiers before inserting?
+[09:14] Priya: We already check, but only within the current file. The duplicate check does not look at rows written by the previous attempt if they have a different import run attached.
+[09:14] Maya: So the fix is not just faster processing, it is making the batch safe to repeat.
+[09:15] Jon: Yes. I want each batch to carry a stable identifier from the source file position, then the database can reject a second write of the same batch.
+[09:15] Lee: That changes the schema.
+[09:16] Jon: A small change. One column and one unique index.
+[09:16] Priya: Small until we backfill three years of imports.
+[09:17] Jon: We do not need to backfill old imports, only set the value for new ones and allow old rows to leave it empty.
+[09:17] Sam: Will the unique index complain about all those empty values?
+[09:18] Priya: Not if we make it a partial index for rows where the value is present. We used that pattern for invoice references.
+[09:18] Lee: I remember. It worked, although explaining it to new joiners took a while.
+[09:19] Maya: Add a comment in the migration explaining why, in plain language. Future us will thank present us.
+[09:20] Jon: I will draft it today and put Priya and Lee as reviewers.
+[09:21] Sam: What about the timeout itself? Even a safe retry still wastes twelve minutes.
+[09:21] Jon: The file has a section with very long notes. We parse the whole thing into memory before validating anything.
+[09:22] Priya: Streaming would help, but that is a bigger rewrite.
+[09:22] Lee: We can stream the reading and keep validation as it is. I looked at the parser last month; it already yields rows one by one if we stop collecting them into a list.
+[09:23] Jon: Really? I thought the grouping step needed everything.
+[09:23] Lee: Grouping needs a window, not the entire file. Accounts are sorted, so we only need to hold the current account and look ahead one row.
+[09:24] Sam: That sounds almost too easy. What breaks?
+[09:24] Lee: Unsorted files. Two customers send unsorted exports, and their rows for one account appear in three places.
+[09:25] Maya: How many rows are we talking about for those two?
+[09:25] Lee: Small, under five thousand. We could detect unsorted input and fall back to the old path for those.
+[09:26] Priya: I like that, provided the fallback is tested and not just a hopeful branch nobody exercises.
+[09:26] Jon: Agreed. I will add a fixture with deliberately shuffled rows.
+[09:27] Sam: Please make the fixture readable. The last one was a wall of numbers and I could not tell what it was testing.
+[09:27] Jon: Fair. I will name the accounts after breakfast foods so the grouping is obvious.
+[09:28] Maya: As long as production data stays out of it.
+[09:28] Jon: Absolutely synthetic, no customer names.
+[09:30] Lee: Separate topic: the scheduler missed the nightly summary again.
+[09:30] Sam: I saw the alert at 03:14 and rolled over, sorry. Did it recover?
+[09:31] Lee: It ran at 05:40 after the queue drained. Nobody noticed except one customer in another timezone who emailed support.
+[09:31] Priya: Why did the queue back up?
+[09:32] Lee: A report job generated four hundred pages of attachments and held a worker for nearly an hour.
+[09:32] Jon: Should reports have their own queue?
+[09:33] Maya: We discussed that in spring and decided it was premature. Is it premature now?
+[09:33] Lee: Now we have three kinds of work with very different shapes sharing two workers. Reports are slow and bursty, summaries are small and time sensitive, imports are medium and steady.
+[09:34] Sam: Splitting queues is easy in configuration, harder in monitoring. We would need alerts per queue or we will miss a stuck one.
+[09:34] Priya: We already miss stuck work, so per-queue alerts would be an improvement, not a burden.
+[09:35] Maya: I am persuaded, but I want numbers before we change production. Lee, can you pull last month's job durations by type?
+[09:35] Lee: I can. Give me until tomorrow morning; the logs need joining with the job table and I do not want to guess.
+[09:36] Jon: While you are there, check whether the long report was a one-off or a pattern.
+[09:36] Lee: It was the third this month. The customer runs it every Monday and the data keeps growing.
+[09:37] Sam: Could we paginate their report instead of building one huge file?
+[09:37] Maya: Product asked and they said their compliance team wants a single file. We can revisit, but not this week.
+[09:38] Priya: Then isolate the slow work so it stops hurting everyone else. That is the honest fix.
+[09:40] Sam: Dashboard question. The cohort chart loads in nine seconds for the largest workspace. Is that acceptable for the demo?
+[09:40] Maya: No. The customer will click it first because it is the new thing.
+[09:41] Sam: I profiled it. Most of the time is one query counting events per week, and it scans far more rows than it needs.
+[09:41] Jon: Is there an index on workspace and week?
+[09:42] Sam: There is an index on workspace and created date, but the query groups by a computed week value, so the planner gives up and scans.
+[09:42] Priya: We can store the week bucket when the event is written. Then grouping is simple.
+[09:43] Sam: That helps new events. Old events need filling in.
+[09:43] Priya: A background fill over a weekend, in small batches, is fine. We have done it before.
+[09:44] Lee: Or change the query to use date ranges per week and let the existing index work. Twelve weeks means twelve range counts, which might still be fast.
+[09:44] Sam: I tried that in a branch. It brought nine seconds down to about two, but the code became hard to read.
+[09:45] Jon: Two seconds is still noticeable.
+[09:45] Sam: With caching for closed weeks it drops under half a second, because only the current week changes.
+[09:46] Maya: Which approach do you actually want to maintain for a year?
+[09:46] Sam: The stored week bucket. It is boring, obvious, and other charts will use it.
+[09:47] Priya: Then do that, and keep the range query as a stopgap only if the demo needs it.
+[09:47] Maya: Decision recorded. Sam owns the chart, Priya reviews the data change.
+[09:49] Jon: I need to raise the flaky test again. It failed twice on my branch and once on main, always in the billing summary.
+[09:49] Lee: The one that depends on the current date?
+[09:50] Jon: Yes. It passes most days and fails near month end, which is exactly when we least want surprises.
+[09:50] Sam: I thought we fixed the clock handling.
+[09:51] Lee: We fixed the application code to accept a supplied date. The test still uses the real date in two places.
+[09:51] Priya: So on the first of the month the expected total belongs to the previous period.
+[09:52] Jon: Precisely. I can fix the test, but I want a second pair of eyes because billing logic makes me nervous.
+[09:52] Maya: Lee, can you pair with Jon after lunch?
+[09:53] Lee: Yes, thirty minutes should do it. Bring the failing output, not just the summary.
+[09:53] Jon: I saved the full log. It is long but the interesting part is near the end.
+[09:55] Sam: Agent note from the overnight run: it suggested renaming half the modules for consistency. I rejected it.
+[09:55] Maya: Good call. Consistency is nice, churn before a release is not.
+[09:56] Sam: It did find one real thing though. Two helpers compute rounded percentages differently, and one of them rounds twice.
+[09:56] Priya: That explains the dashboard showing ninety-nine percent when the parts add to a hundred.
+[09:57] Jon: Or a hundred and one, which support has seen twice.
+[09:57] Lee: Which helper is correct?
+[09:58] Sam: The one in the reporting module. The dashboard copy was written before we agreed the rounding rule.
+[09:58] Maya: Replace the dashboard copy with a call to the shared helper and add a test with awkward numbers.
+[09:59] Sam: Already drafted. I need someone to check the expected values by hand, because I do not trust my own arithmetic here.
+[09:59] Priya: Send me the numbers and I will check them on paper, old fashioned as that sounds.
+[10:01] Maya: Let us talk about the migration plan properly, because it keeps slipping into other conversations.
+[10:01] Priya: Agreed. To be clear for the notes, Priya owns the migration and Jon is backup if I am away.
+[10:02] Jon: I accept backup duty, but I need the runbook before the rehearsal, not during it.
+[10:02] Priya: You will have it Wednesday. The steps are written; I am still deciding the order of the two data moves.
+[10:03] Lee: Which order are you torn between?
+[10:03] Priya: Moving event history first is safer for rollback, but it takes longer and leaves the new tables half empty during the window. Moving accounts first is faster, but rolling back means merging changes made in both places.
+[10:04] Sam: How long is the window?
+[10:04] Priya: Four hours on Sunday night, and I want to finish in two so we have room for something unexpected.
+[10:05] Maya: What does the rehearsal say?
+[10:05] Priya: Event history first took ninety minutes on staging with a copy of production size. Accounts first took forty, but we did not test rollback.
+[10:06] Jon: Then the slower, tested path wins. Ninety minutes inside a four hour window is comfortable.
+[10:06] Lee: Unless staging is faster than production.
+[10:07] Priya: Staging is actually slower, which is why I trust the number. The disks are older.
+[10:07] Maya: Decision: event history first. Priya, update the runbook and mark the rollback point clearly.
+[10:08] Sam: When do we stop merging changes that touch those tables?
+[10:08] Maya: For the release branch, freeze starts 2026-11-02 and only fixes approved by two reviewers go in after that.
+[10:09] Jon: That is earlier than I thought.
+[10:09] Maya: It is, because the customer review is that week and I do not want new behaviour landing while they are testing.
+[10:10] Lee: Does the freeze cover documentation?
+[10:10] Maya: No, documentation and test-only changes can still land. Behaviour changes need approval.
+[10:11] Sam: I have one behaviour change I was hoping to squeeze in, the empty-state illustration.
+[10:11] Priya: That is not behaviour, that is decoration.
+[10:12] Sam: It also changes the button label from Create to Start, which support scripts mention.
+[10:12] Maya: Then it waits, or support updates their scripts first. Talk to them today and decide.
+[10:13] Sam: I will. If they are indifferent, I will drop it without drama.
+[10:15] Jon: Back to the importer for a moment. If we stream rows and add the batch identifier, do we still need the retry limit?
+[10:15] Lee: Yes. Safe to repeat does not mean worth repeating forever. A file that fails validation will fail every time.
+[10:16] Priya: We should distinguish failures worth retrying, like a dropped connection, from failures that will never succeed, like a malformed row.
+[10:16] Jon: Currently everything retries three times, which turns one bad file into three slow failures.
+[10:17] Maya: And the customer sees a spinner for half an hour before being told row forty-one is invalid.
+[10:17] Sam: Could we validate quickly first, then import? A fast pass over the file to check shape, then the real work.
+[10:18] Lee: That doubles reading but reading is cheap compared with writing and indexing.
+[10:18] Jon: I like it. Fail fast with a clear message, then import with confidence.
+[10:19] Priya: Careful: validation that passes and import that still fails is the confusing case. We need the error message to say which stage failed.
+[10:19] Maya: Add that to the acceptance criteria. Stage name in every error, no exceptions.
+[10:20] Jon: Noted. I will update the ticket before I start coding, so reviewers see the intent.
+[10:22] Sam: Support forwarded a complaint about search. A customer searched for a project name and got results from a workspace they left months ago.
+[10:22] Lee: That is serious if true. Did they still have access through a shared folder?
+[10:23] Sam: Support thinks not. The workspace was renamed, and the search index still carries the old membership list.
+[10:23] Priya: When membership changes, do we update the index immediately or on a schedule?
+[10:24] Lee: On a schedule, every fifteen minutes. That was a performance decision from when the index was rebuilt nightly.
+[10:24] Maya: Fifteen minutes of stale access is too long. What would immediate updates cost?
+[10:25] Lee: Membership changes are rare, maybe a few hundred a day. Updating the affected documents at change time is cheap.
+[10:25] Jon: Then why was it scheduled?
+[10:26] Lee: Historical caution. The original index could not update single documents, so everything waited for a rebuild. The current one can.
+[10:26] Priya: I want a test that removes a member and immediately searches as that member. If results appear, the test fails loudly.
+[10:27] Sam: I will write it, but I need help setting up the search fixture. It is the part of the suite I understand least.
+[10:27] Lee: Pair with me tomorrow. We will make the fixture smaller while we are there; it currently creates forty users to test one permission.
+[10:28] Maya: This jumps the queue ahead of the dashboard work. Sam, pause the chart after you push your current branch.
+[10:28] Sam: Understood. Chart branch is safe to pause; nothing half merged.
+[10:30] Jon: I disagree slightly. The demo is Thursday and the chart is the centrepiece.
+[10:30] Maya: And if the customer asks about access control, which they did last time, I want a better answer than a schedule.
+[10:31] Jon: Fair point. They asked twice.
+[10:31] Priya: We can do both if Lee takes the index update and Sam writes the test. The chart stopgap already exists.
+[10:32] Maya: Good compromise. Lee on the fix, Sam on the test, chart uses the stopgap for the demo and the proper fix after.
+[10:33] Lee: I will need a review from someone who knows the index client. That is Priya or nobody.
+[10:33] Priya: Send it when ready and I will review the same day.
+[10:35] Sam: Small thing: the staging environment has been slow since Friday. Pages that took a second now take four.
+[10:35] Jon: I noticed during the import test and blamed my code.
+[10:36] Lee: It might be the shared database. Another team started load testing without telling anyone.
+[10:36] Maya: Again? We have a calendar for that.
+[10:37] Lee: They booked the calendar, but for next week. Someone started early.
+[10:37] Priya: Let us not fight over staging in chat. Maya, can you raise it with their lead?
+[10:38] Maya: I will, politely, with timestamps. Meanwhile, note in your test results whether staging was contended, so we do not chase ghosts.
+[10:38] Jon: That explains my timeout varying so much between runs. The duplicate problem is still real though.
+[10:39] Sam: Two problems wearing one coat, as usual.
+[10:41] Priya: Documentation check. The upgrade guide still says the old minimum database version.
+[10:41] Lee: I updated the installation page but missed the upgrade guide.
+[10:42] Priya: Customers read the upgrade guide more than any other page during a release. It has to be right.
+[10:42] Lee: I will fix it today and search the whole docs tree for the old version number.
+[10:43] Maya: While you are there, check the screenshots. Two of them show the previous navigation.
+[10:43] Sam: I can retake those after the freeze, when the interface stops moving.
+[10:44] Maya: Good. List them now so we do not forget which ones.
+[10:44] Sam: Listed in the release checklist, with page names.
+[10:46] Jon: Question about alerts. Do we want the queue alert to page someone at night, or only during working hours?
+[10:46] Lee: The nightly summary matters to customers in other timezones, so night is exactly when it matters.
+[10:47] Sam: Paging for a delayed summary feels heavy. An alert in the morning report might be enough.
+[10:47] Priya: The customer who emailed was starting their workday. For them it was morning.
+[10:48] Maya: Compromise: page if the delay passes two hours, warn in the morning report for anything shorter.
+[10:48] Jon: I can live with that. Who is on call next week?
+[10:49] Lee: I am, then Priya. I will update the rota page because it still shows someone who left in June.
+[10:49] Maya: Please do. An out-of-date rota is worse than none, because people trust it.
+[10:51] Sam: The overnight agent also proposed a new naming scheme for background jobs. Some of it is sensible.
+[10:51] Jon: Sensible but not urgent, I assume.
+[10:52] Sam: Right. I saved the proposal in the backlog with a note explaining why we are waiting.
+[10:52] Priya: Good practice. Rejected ideas should leave a trail, otherwise they return every quarter wearing a new hat.
+[10:53] Maya: That applies to human ideas too, including mine.
+[10:55] Lee: I have the job duration numbers already, faster than expected. Reports average twenty-two minutes, summaries under a minute, imports about six.
+[10:55] Jon: And the worst report?
+[10:56] Lee: Fifty-eight minutes, and it is the same customer each Monday.
+[10:56] Sam: So one report can block summaries for nearly an hour. That settles the queue question for me.
+[10:57] Maya: Agreed. Split the queues this week, with per-queue alerts, and rehearse on staging first.
+[10:57] Priya: Who owns it?
+[10:58] Lee: I will, since I have the numbers and the context. Jon reviews.
+[10:58] Jon: Happy to. Send the configuration diff before applying anything.
+[11:00] Maya: Let us also decide what we are not doing, out loud, so nobody quietly works on it.
+[11:00] Sam: No new charts, no team export, no module renaming, no report pagination.
+[11:01] Priya: No database upgrade beyond the minimum version change already planned.
+[11:01] Jon: No importer rewrite beyond streaming, batch identity, and clearer errors.
+[11:02] Lee: No search redesign, only immediate membership updates and a proper test.
+[11:02] Maya: That is a release I can explain in one breath. Thank you.
+[11:04] Sam: One more risk. The audit trail page is slow for workspaces with long histories, and the customer uses it weekly.
+[11:04] Priya: How slow?
+[11:05] Sam: Eight seconds, sometimes a timeout. The query joins three tables and sorts by a column with no index.
+[11:05] Jon: Adding an index is easy. Why has nobody done it?
+[11:06] Lee: Because the table is large and building the index locks writes unless we do it concurrently, which takes longer and needs monitoring.
+[11:06] Priya: We can build it during the migration window, when writes are paused anyway.
+[11:07] Maya: Add it to the runbook as an optional step, only if the earlier steps finish with time to spare.
+[11:07] Sam: And if we run out of time?
+[11:08] Maya: Then we schedule it separately and tell the customer honestly. No heroics at 03:00.
+[11:09] Jon: I appreciate the no heroics rule being explicit.
+[11:10] Priya: Heroics are how we got the duplicate imports.
+[11:12] Lee: Speaking of which, I found the original discussion about retrying everything. It made sense when imports were tiny.
+[11:12] Jon: Context changes, decisions should too. I will link that thread in the ticket so reviewers see the history.
+[11:13] Sam: Please summarise it rather than linking a forty-message thread nobody will read.
+[11:13] Jon: Two sentences, promise.
+[11:15] Maya: Final check on responsibilities before we scatter.
+[11:15] Maya: Jon on importer, Lee on queues and search fix, Sam on search test and chart stopgap, Priya on migration and reviews.
+[11:16] Priya: And Maya on staging diplomacy and the customer meeting.
+[11:16] Maya: Reluctantly, yes.
+[11:17] Sam: What about the audit export the customer asked for in the review pack?
+[11:17] Lee: I thought that was included in the standard pack.
+[11:18] Sam: The summary is included. The detailed export, with every change and who made it, is not.
+[11:18] Priya: Can we generate it manually for the review?
+[11:19] Lee: Manually means a script against production data, reviewed twice, run once. Possible, but I dislike it.
+[11:19] Maya: Let us be honest in the notes: blocker is the missing audit export, and we need a decision on building it properly versus a one-off.
+[11:20] Jon: Building it properly is maybe two days, including tests and a permission check.
+[11:20] Sam: Two days we do not have before Thursday, but we do have before the freeze.
+[11:21] Priya: If we build it, it must respect the same membership rules as search. No exporting data for people who left.
+[11:21] Lee: That is the hard part, not the file format.
+[11:22] Maya: Decision: tell the customer on Thursday that the export is coming, show them the design, and commit to a date after the rehearsal.
+[11:22] Jon: And the release itself?
+[11:23] Maya: We ship target version 2.4.1 if the rehearsal passes and the search fix is verified. Otherwise we slip by a week and say why.
+[11:23] Sam: I would rather slip than ship the access problem.
+[11:24] Priya: Everyone here would. That is why I am not worried.
+[11:24] Lee: I will write the summary of decisions in the shared notes before lunch.
+[11:25] Maya: Thank you. Keep it short enough that people actually read it.
+[11:25] Jon: Short, but with the reasons. Decisions without reasons get relitigated.
+[11:26] Sam: I will link the tickets from the summary.
+[11:26] Priya: And I will add the runbook draft link once the order of steps is final.
+[11:27] Maya: Good. Same time tomorrow, bring blockers early rather than polishing them first.
+[11:27] Lee: Bringing mine unpolished, as requested.
+[11:28] Jon: Mine too. See everyone then.

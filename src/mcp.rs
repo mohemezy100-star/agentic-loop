@@ -145,25 +145,15 @@ fn tool_schema(command: &str) -> Value {
         ),
         "gate" => schema(
             vec![
+                ("schema_version", "integer"),
                 ("goal", "string"),
                 ("steps", "array"),
                 ("verdict", "string"),
-                ("evidence", "string"),
-                ("command", "string"),
-                ("exit_code", "number"),
-                ("output_sha256", "string"),
+                ("evidence", "array"),
                 ("reason", "string"),
-                ("git_head", "string"),
+                ("next_action", "string"),
             ],
-            &[
-                "goal",
-                "steps",
-                "verdict",
-                "evidence",
-                "command",
-                "exit_code",
-                "output_sha256",
-            ],
+            &["schema_version", "goal", "steps", "verdict", "evidence"],
         ),
         "handoff" => schema(
             vec![
@@ -220,7 +210,11 @@ fn error(id: Value, code: i64, message: &str) -> String {
     json::stringify(&body).unwrap_or_else(|_| "{}".into())
 }
 
-fn call_tool(workspace: &Path, params: &Value) -> Result<Value, String> {
+fn call_tool(
+    workspace: &Path,
+    params: &Value,
+    asserted_host: Option<&str>,
+) -> Result<Value, String> {
     let name = params
         .get("name")
         .and_then(Value::as_str)
@@ -235,7 +229,7 @@ fn call_tool(workspace: &Path, params: &Value) -> Result<Value, String> {
         .cloned()
         .unwrap_or(Value::Object(Vec::new()));
     let input = json::stringify(&arguments).map_err(|e| format!("{e}"))?;
-    let (code, output) = crate::host_cli::run(command, workspace, &input);
+    let (code, output) = crate::host_cli::run_with_host(command, workspace, &input, asserted_host);
     Ok(obj(vec![
         (
             "content",
@@ -260,6 +254,9 @@ pub fn terminal_refusal(stdin_tty: bool, stdout_tty: bool) -> Option<&'static st
 #[derive(Default)]
 pub struct Session {
     pub initialized: bool,
+    /// initialize clientInfo name/version, recorded as
+    /// asserted_host. Never used for authorization.
+    pub asserted_host: Option<String>,
 }
 pub fn handle_line_session(line: &str, workspace: &Path, session: &mut Session) -> Option<String> {
     let method = json::parse(line)
@@ -278,6 +275,20 @@ pub fn handle_line_session(line: &str, workspace: &Path, session: &mut Session) 
             .unwrap_or_else(|| PROTOCOL_VERSION.to_string());
         session.initialized =
             matches!(version.as_str(), "2024-11-05" | "2025-03-26" | "2025-06-18");
+        if session.initialized {
+            let info = json::parse(line)
+                .ok()
+                .and_then(|v| v.get("params").and_then(|p| p.get("clientInfo")).cloned());
+            if let Some(info) = info {
+                let name = info.get("name").and_then(Value::as_str).unwrap_or("");
+                let client_version = info.get("version").and_then(Value::as_str).unwrap_or("");
+                if !name.trim().is_empty() {
+                    let raw = format!("{name}/{client_version}");
+                    session.asserted_host =
+                        Some(crate::redact::redact(&raw).chars().take(128).collect());
+                }
+            }
+        }
     } else if !session.initialized && method != "notifications/initialized" {
         let id = json::parse(line)
             .ok()
@@ -285,9 +296,16 @@ pub fn handle_line_session(line: &str, workspace: &Path, session: &mut Session) 
             .unwrap_or(Value::Null);
         return Some(error(id, -32002, "initialize required before tools"));
     }
-    handle_line(line, workspace)
+    handle_line_with_host(line, workspace, session.asserted_host.as_deref())
 }
 pub fn handle_line(line: &str, workspace: &Path) -> Option<String> {
+    handle_line_with_host(line, workspace, None)
+}
+pub fn handle_line_with_host(
+    line: &str,
+    workspace: &Path,
+    asserted_host: Option<&str>,
+) -> Option<String> {
     let request = match json::parse(line) {
         Ok(request) => request,
         Err(_) => return Some(error(Value::Null, -32700, "parse error")),
@@ -341,7 +359,7 @@ pub fn handle_line(line: &str, workspace: &Path) -> Option<String> {
             )
         }
         "tools/list" => result(id, tools_list()),
-        "tools/call" => match call_tool(workspace, &params) {
+        "tools/call" => match call_tool(workspace, &params, asserted_host) {
             Ok(value) => result(id, value),
             Err(message) => error(id, -32602, &message),
         },

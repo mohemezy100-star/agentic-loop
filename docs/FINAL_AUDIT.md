@@ -1,5 +1,7 @@
 # Final audit — 0.3.2 Host-Only Edition
 
+Current version: 0.4.0 (gate evidence schema 2). Historical 0.3.2 record below.
+
 Verdicts: code READY, candidate READY, publish BLOCKED (owner authorization). Candidate 5e95cc073a51b72c7e64e2262ae5c6073cb500e4,
 63 tests, package 62 files, artifact 385702 bytes SHA-256
 2bbf49567d08e761449d748335518c0fe2c1e5419f499ba1265b189b5219cc73

@@ -61,3 +61,21 @@ grep -rn 'Command::new' src   # only named tools above
 
 If `cargo tree` ever shows a second package, the change broke
 the std-only rule and must not merge.
+
+## Release artifacts
+
+`.github/workflows/release.yml` uses only the actions already in
+CI (`actions/checkout@v7`, `dtolnay/rust-toolchain@stable`, same
+pinning style) plus the official `actions/upload-artifact@v4`
+and `actions/download-artifact@v4`. Build jobs run with
+`contents: read`; only the tag-only release job gets
+`contents: write`, and it creates a draft pre-release, never an
+automatic publish. Covered native targets:
+`agentic-loop-0.4.0-x86_64-unknown-linux-gnu.tar.gz`,
+`agentic-loop-0.4.0-x86_64-pc-windows-msvc.tar.gz`, and
+`agentic-loop-0.4.0-aarch64-apple-darwin.tar.gz` — no Intel Mac
+or ARM Linux artifact. Each archive carries a `.sha256`
+checksum and the release a combined `SHA256SUMS`; verify with
+`sha256sum -c SHA256SUMS` before running. Checksums are not
+signatures and no provenance is claimed. Artifacts exist only
+after a tag workflow run and owner publication.

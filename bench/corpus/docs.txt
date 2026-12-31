@@ -1,0 +1,529 @@
+# Engineering Handbook: Ledger Relay Service
+
+Document owner: Platform Engineering
+Status: Current
+Audience: Service maintainers, on-call engineers, and reviewers joining the project.
+
+## 1. Purpose
+
+Ledger Relay accepts append-only accounting events from internal producers,
+validates their shape, assigns a monotonic sequence number, and forwards them
+to downstream consumers in the order they were accepted. It is deliberately
+boring. The service does not interpret amounts, does not reconcile accounts,
+and does not decide whether a business transaction should have happened. Those
+judgements belong to the systems that produce and consume the events.
+
+Two constraints shape almost every choice in this handbook. First,
+decision D-12 keeps std only, so the implementation avoids third-party
+libraries even when a library would be convenient. Second, the
+retention window is 45 days for relayed event payloads, after which only
+aggregate counters and sequence metadata remain available for inspection.
+
+That second constraint surprises new joiners. The relay is a transport and
+ordering layer, not the system of record. Finance storage keeps the durable
+copy. If an operator needs an event older than the window, the correct path
+is to request a replay extract from finance storage rather than widening the
+relay database and quietly turning it into a second archive.
+
+## 2. Vocabulary
+
+| Term | Meaning in this service |
+| --- | --- |
+| Producer | An internal system submitting an event for relay |
+| Consumer | A downstream system reading events in sequence order |
+| Envelope | The wrapper carrying identity, timestamps, and routing fields |
+| Payload | The producer-supplied body, treated as opaque bytes |
+| Sequence | A strictly increasing integer assigned at acceptance |
+| Checkpoint | The highest sequence a consumer confirms it has applied |
+| Replay | Re-delivery of a bounded range starting at a chosen sequence |
+| Dead letter | An event a consumer repeatedly fails to apply |
+
+Use these terms in reviews and incident notes. In particular, do not call a
+checkpoint an acknowledgement of business correctness. It only means the
+consumer has durably recorded its own progress. A consumer can checkpoint an
+event and later discover a downstream posting error; that discovery is
+handled by a compensating event, never by editing history in the relay.
+
+## 3. Architecture Overview
+
+Producers connect over the internal network and submit one event per request.
+The ingress handler performs structural validation, checks the producer
+identity against the allow list, and writes the envelope and payload to the
+append log before replying. A reply therefore means the event is stored and
+sequenced, not merely received into memory.
+
+A single writer thread owns sequence assignment. This is the simplest design
+that gives a total order without distributed coordination, and it matches the
+observed load with substantial headroom. Readers do not contend with the
+writer for ordering decisions; they tail the log from their checkpoint and
+receive batches sized to their advertised capacity.
+
+The trade-off is obvious: one writer is a throughput ceiling and a failover
+concern. We accept both because ordering mistakes are far more expensive than
+a brief ingress pause during failover. Producers retry with the same event
+identifier, so a pause becomes latency rather than loss, provided retries are
+idempotent on the producer side. Section 9 describes the retry contract.
+
+Storage is a segmented append log on local disk, replicated to a standby by
+streaming completed segments and the active segment tail. Segments roll at
+256 MiB or at midnight UTC, whichever comes first. Rolling at midnight keeps
+operational reasoning simple: a segment name tells an operator which day to
+inspect before opening any tooling.
+
+## 4. Request Lifecycle
+
+1. The producer builds an envelope with a stable event identifier.
+2. Ingress rejects malformed envelopes before touching the log.
+3. The writer assigns the next sequence and appends the record.
+4. The record is flushed according to the durability mode in section 6.
+5. Ingress replies with the sequence and the acceptance timestamp.
+6. Consumers observe the record on their next poll or long-poll wakeup.
+7. Each consumer applies the event and advances its checkpoint.
+
+Steps 2 and 3 are separated on purpose. Validation failures must never
+consume sequence numbers, because gaps force every consumer to decide whether
+a missing sequence means loss or merely a rejected submission. Keeping the
+sequence dense makes gap detection trivial: if a consumer expects 1042 and
+receives 1043, something is wrong and paging is appropriate.
+
+Duplicate submissions return the original sequence. The duplicate check uses
+the producer identity plus event identifier pair, retained for the full
+payload window. After that window, a resubmission is treated as new, which is
+why producers must not recycle identifiers across quarters. The identifier
+format guidance in the producer guide exists largely to prevent that mistake.
+
+## 5. Data Model
+
+### 5.1 Envelope fields
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| event_id | string | Producer-chosen, stable across retries |
+| producer | string | Must match the authenticated identity |
+| occurred_at | timestamp | Business time, may be in the past |
+| received_at | timestamp | Set by ingress, never trusted from input |
+| schema_version | integer | Payload schema, not envelope schema |
+| routing_key | string | Selects the consumer group |
+| payload | bytes | Opaque to the relay, size limited |
+
+Envelope schema changes are additive only. Removing a field, renaming one, or
+narrowing a type requires a new envelope version and a migration plan reviewed
+by every consumer owner. Additive fields still need review: a field nobody
+reads becomes a field somebody eventually depends on accidentally.
+
+### 5.2 Payload limits
+
+Payloads are capped at 64 KiB. The cap is not a performance tuning knob; it is
+a product boundary. Events describe that something happened, they do not carry
+documents. A producer needing to move a large attachment should store the
+attachment in object storage and relay a reference with a checksum. Raising
+the cap was considered in 2025 and rejected because large payloads destroy
+batching fairness: one oversized event delays hundreds of ordinary ones.
+
+Compression is not applied at rest. Payloads are mostly small structured
+records, segment storage is cheap relative to operational complexity, and
+uncompressed segments can be inspected with standard tools during an
+incident. If storage costs change materially, revisit this with measurements
+rather than assumptions about typical payload entropy.
+
+## 6. Durability Modes
+
+The default mode flushes the log before replying to the producer. This bounds
+loss to events the producer never saw confirmed, which producers already
+handle through retries. A relaxed mode exists for load testing only and must
+never be enabled in production; the startup banner prints the mode in plain
+language so a misconfigured deployment is visible in the first log lines.
+
+| Mode | Reply timing | Acceptable use |
+| --- | --- | --- |
+| durable | After flush to disk | Production, always |
+| relaxed | After in-memory append | Local benchmarks only |
+
+Failover promotes the standby with the highest replicated sequence. If the
+standby is behind the old primary by more than a few seconds of traffic,
+promotion still proceeds, but the incident commander must notify producer
+owners because some confirmed events may need resubmission. That notification
+template lives in the incident folder and should be sent before consumers are
+allowed to advance past the promotion point, so consumers never observe a
+sequence being reused for a different event.
+
+Sequence reuse after promotion is prevented by reserving a block of sequence
+numbers at startup. The new primary begins above the reserved ceiling. Gaps
+introduced this way are announced in a control record, which consumers treat
+as an explicit skip rather than a loss signal. This is the one sanctioned
+source of gaps, and it is why gap alerts check for a preceding control record
+before paging.
+
+## 7. Decision Records
+
+### D-09: Single writer for total order
+
+Context: consumers reconcile against sequence order and cannot tolerate
+reordering between related events from different producers.
+
+Decision: one writer assigns sequences; ingress handlers queue validated
+requests to it through a bounded channel.
+
+Consequences: ingress latency includes queue wait under burst load. The bound
+on the channel converts overload into explicit rejection, which producers can
+retry, instead of unbounded memory growth, which nobody can retry. Metrics
+expose queue depth and wait time separately so operators can distinguish a
+slow disk from a genuine traffic surge.
+
+Alternatives considered: sharding by routing key would raise throughput but
+break cross-key ordering that two consumers quietly rely on. A consensus
+protocol would remove the single-writer failover pause at the cost of a large
+amount of machinery the team would own forever. Neither trade was worth it at
+current volume; revisit if sustained ingress exceeds half the writer capacity
+for a full quarter.
+
+### D-10: Dense sequences with control records
+
+Context: gap detection is the cheapest integrity check consumers have.
+
+Decision: sequences are dense except where a control record announces a skip
+after failover.
+
+Consequences: validation must happen before sequence assignment, and the
+writer must never assign a sequence to a record it then fails to append. The
+append path therefore reserves space in the active segment first. If the
+segment cannot accept the record, the writer rolls the segment and retries
+internally; the producer sees only added latency.
+
+### D-11: Consumers poll, with long-poll wakeup
+
+Context: push delivery couples relay availability to the slowest consumer.
+
+Decision: consumers pull batches from their checkpoint. A long-poll variant
+waits briefly for new data so latency-sensitive consumers are not forced into
+tight polling loops.
+
+Consequences: the relay needs no per-consumer delivery state beyond
+checkpoints, and a consumer that disappears simply stops advancing. The cost
+is polling traffic from idle consumers, mitigated by the long-poll wait and by
+jitter guidance in the consumer guide. The polling design is scheduled for a
+fresh look against actual consumer latency data once a full quarter of
+long-poll wait measurements has accumulated in the metrics store.
+
+### D-12: Standard library only
+
+Context: supply-chain review burden grows with every external dependency, and
+this service has a small, stable surface.
+
+Decision: build only on the language standard library. Where a capability is
+missing, write the smallest correct version, test it heavily, and document its
+limits in the module header.
+
+Consequences: some conveniences are absent. There is no framework routing, no
+ORM, and no configuration library; configuration is a documented key-value
+file parsed by a few hundred lines that reject unknown keys. The benefit is a
+build that is reproducible anywhere the toolchain exists and an audit surface
+a single reviewer can hold in their head. The cost is real and should not be
+romanticised: hand-written parsers demand property tests, and the team has
+paid that cost for the envelope parser and the configuration reader.
+
+## 8. API Notes
+
+The internal API is intentionally small. Producers submit events and query the
+status of a previous submission. Consumers fetch batches, advance checkpoints,
+and request replay ranges. Operators read health, metrics, and segment
+inventory. There is no general query language and no ad hoc search over
+payloads; adding either would invite uses the retention policy cannot support.
+
+### 8.1 Submission
+
+`POST /v1/events` accepts one envelope. Responses:
+
+| Status | Meaning | Producer action |
+| --- | --- | --- |
+| 201 | Accepted and sequenced | Record the sequence |
+| 200 | Duplicate of an earlier submission | Record the original sequence |
+| 400 | Envelope failed validation | Fix and resubmit as a new attempt |
+| 413 | Payload over the size cap | Move bulk data to object storage |
+| 429 | Ingress queue full | Back off with jitter and retry |
+| 503 | Writer unavailable during failover | Retry with the same event_id |
+
+The distinction between 400 and 503 matters. A 400 will fail identically on
+retry and indicates a producer bug. A 503 is transient and the same request
+should succeed later. Client libraries must not collapse these into a single
+generic failure, because doing so either hides bugs or discards events.
+
+### 8.2 Consumption
+
+`GET /v1/events?after=<sequence>&limit=<n>` returns the next batch in order.
+The limit parameter is a maximum, not a promise; the relay may return fewer
+records when a segment boundary or a control record intervenes. Consumers
+must loop until a batch comes back empty or short according to the documented
+rule, and must apply records strictly in the order returned.
+
+Checkpoint advancement is a separate call, `POST /v1/checkpoints`, carrying
+the consumer name and the highest applied sequence. Checkpoints only move
+forward. A request to move a checkpoint backwards is rejected, because replay
+is the supported mechanism for reprocessing and it leaves an audit trail that
+a silent rewind would not.
+
+### 8.3 Replay
+
+Replay requests name a consumer, a starting sequence, and a reason. The
+reason is free text shown in the audit log; write it for the engineer who
+reads it during the next incident, not for the approval form. Replays are
+rate limited separately from normal consumption so a large backfill cannot
+starve live traffic. A replay that reaches the live tail merges into normal
+consumption without a mode switch visible to the consumer.
+
+API changes follow the decision-record process in section 7. For the current
+consumption and replay surface, the recorded approver: Tomas Lindqvist, and
+the review date 2027-01-09 marks the next scheduled re-examination of batch
+sizing, long-poll waits, and replay fairness against production measurements.
+
+## 9. Producer Contract
+
+- Choose event identifiers that are unique per producer forever, not per day.
+- Retry timeouts and 503 responses with the identical envelope.
+- Never retry a 400 without changing the request.
+- Treat the returned sequence as a receipt, not as a business outcome.
+- Keep occurred_at honest; backdating to hide a late submission breaks
+  reconciliation reports that other teams depend on.
+
+Producers that violate the identifier rule cause the most confusing incidents
+this service sees. Two different business events sharing an identifier look
+exactly like a retry, so the second event is silently absorbed as a duplicate.
+The producer guide recommends deriving identifiers from the source record plus
+a version counter, which makes accidental reuse structurally unlikely.
+
+## 10. Consumer Contract
+
+Consumers must be idempotent at the event level. Replay, failover, and
+ordinary retries all produce redelivery, and the relay makes no attempt to
+hide that. The recommended pattern is to store the applied event identifier
+in the same transaction as the business effect, so a crash between applying
+and checkpointing results in a redelivery that is recognised and skipped.
+
+Consumers should also bound their batch processing time. A consumer that
+holds a batch for minutes while doing slow external calls delays its own
+checkpoint and makes lag alerts noisy for everyone. Fetch, apply locally,
+checkpoint, and only then trigger slow downstream work keyed by sequence.
+
+Lag is measured in both events and seconds. Event lag alone misleads during
+quiet periods, when a handful of events can represent an hour. Second lag
+alone misleads during bursts. Alerts use whichever bound is crossed first,
+with thresholds tuned per consumer in the alert configuration repository.
+
+## 11. Rate Limits and Fairness
+
+Ingress applies a per-producer cap for standard producers, with higher
+allowances granted by exception after a load review and a written estimate
+of burst shape from the requesting team.
+The limit protects the writer queue from a single malfunctioning producer
+retrying in a tight loop. Exceeding it returns 429 with a retry hint; well
+behaved producers honour the hint instead of guessing.
+
+Fairness between producers is approximate. The writer drains the ingress queue
+in arrival order, so a burst from one producer delays others briefly. Strict
+fair queueing was prototyped and dropped: it added latency for everyone to
+solve a problem that the per-producer limit already contains. If a future
+producer needs latency isolation, the honest answer is a separate relay
+instance with its own sequence space, not scheduler complexity here.
+
+Consumer fetch traffic is limited by batch size and long-poll behaviour
+rather than a request quota. A consumer polling in a tight loop wastes its
+own resources more than the relay's, but the metrics dashboard names the top
+pollers so owners can be nudged before it becomes a shared problem.
+
+## 12. Runbook: Writer Queue Saturation
+
+Symptoms: ingress latency rises, queue depth stays near the bound, 429
+responses increase, disk utilisation is unremarkable.
+
+1. Confirm the queue depth graph and identify the top producers by volume.
+2. Check whether one producer dominates; if so, contact its owner before
+   raising any limit, because a retry storm looks identical to real demand.
+3. Verify the writer is not blocked on segment rolling or a slow flush by
+   reading the writer state line in the health output.
+4. If demand is genuine and broad-based, raise the queue bound temporarily
+   and record the change in the incident log with an expiry time.
+5. Watch consumer lag while the queue drains; do not declare recovery until
+   lag returns to its normal band for fifteen consecutive minutes.
+
+Do not restart the service to clear the queue. Restarting converts queued,
+unconfirmed submissions into producer retries and a failover sequence skip,
+trading a latency problem for an integrity conversation.
+
+## 13. Runbook: Standby Replication Lag
+
+Symptoms: replication lag seconds climb, segment transfer errors appear, the
+primary remains healthy.
+
+1. Check network throughput between primary and standby before touching the
+   service; most lag episodes are infrastructure, not application faults.
+2. Confirm the standby disk has headroom for the active segment plus two
+   rolled segments. A full standby disk presents as mysterious transfer
+   resets.
+3. If lag exceeds ten minutes, notify the incident commander. The service is
+   still correct, but its failover posture is degraded and that fact belongs
+   in the open.
+4. After recovery, verify the standby sequence matches the primary and that
+   no control record was emitted during the episode.
+
+## 14. Runbook: Consumer Stuck on a Poison Event
+
+Symptoms: one consumer checkpoint stops advancing, its error log repeats the
+same event identifier, other consumers are unaffected.
+
+1. Identify the event and confirm whether the failure is in consumer logic
+   or in the payload shape the producer sent.
+2. If the payload is malformed for its schema version, involve the producer
+   owner; the fix is a compensating event or a consumer tolerance change,
+   never an edit to the stored record.
+3. If the consumer cannot proceed, use the dead-letter procedure: record the
+   event in the dead-letter store with the failure reason, advance the
+   checkpoint past it with operator approval, and file a follow-up task with
+   a named owner and a due date.
+4. Announce the skip in the operations channel. Silent skips become audit
+   findings; announced skips with a paper trail are routine operations.
+
+## 15. Deployment and Rollback
+
+Deployments roll one instance at a time, standby first. The standby is
+upgraded, allowed to catch up, and only then is the primary upgraded or
+failed over. This order means a bad build is discovered on the instance that
+is not serving ingress, which is exactly where surprises belong.
+
+Rollback is redeploying the previous build. Because envelope changes are
+additive and segment format changes require a dual-read period, rollback does
+not need a data migration. Any release that would break that property must say
+so in its release notes in the first paragraph, not in a footnote.
+
+Configuration changes follow the same path as code changes: review, staged
+rollout, and a note in the change log. Hand-editing configuration on a running
+instance is prohibited outside an incident, and incident edits must be folded
+back into the repository within one business day or reverted.
+
+## 16. Observability
+
+Metrics that matter, in the order an operator should check them:
+
+- Writer queue depth and wait time.
+- Flush latency at the median and at the ninety-ninth percentile.
+- Replication lag in seconds and in segments.
+- Consumer lag per consumer, in events and seconds.
+- Rejection counts by status code and producer.
+- Segment inventory: count, oldest segment age, disk headroom.
+
+Logs are structured, one line per event, with the sequence included wherever
+one exists. Payloads are never logged. Envelope fields are logged only where
+they aid debugging without exposing business data; routing keys and producer
+names qualify, payload-derived values do not.
+
+Dashboards are code-reviewed like everything else. A dashboard that nobody
+owns gets deleted at the quarterly review, because stale dashboards teach
+operators to distrust the good ones.
+
+## 17. Testing Strategy
+
+Unit tests cover the envelope parser, configuration reader, segment rolling,
+and checkpoint arithmetic. Property tests cover the parser and the duplicate
+detection index, where example-based tests historically missed boundary
+cases. Integration tests run a primary and standby pair, kill the primary at
+awkward moments, and assert that consumers observe either the original event
+or a control record, never a reused sequence.
+
+Load tests run monthly against a staging pair sized like production. The
+question they answer is narrow: how much headroom remains before the writer
+queue saturates at current traffic shape? Results are recorded with the
+traffic profile used, because a headroom number without a profile is a
+rumour.
+
+Chaos exercises are quarterly and announced. Unannounced exercises mostly
+test whether people read the on-call rota, which is not the skill being
+trained. Each exercise ends with a written note on what surprised the team;
+surprises, not successes, are the output that matters.
+
+## 18. Security Posture
+
+The relay trusts the internal network boundary and the producer allow list,
+and little else. Producer identity is verified per connection, routing keys
+are authorised per producer, and operator endpoints require membership in the
+operations group. Payload contents are not inspected, which limits both the
+value of compromising the relay and the relay's ability to detect a producer
+sending data it should not. That second half is accepted deliberately:
+content inspection belongs to producers and consumers who understand schemas.
+
+Audit records cover checkpoint skips, replay requests, configuration changes,
+and dead-letter decisions. Audit records are shipped off the instance within
+minutes, because an audit trail that lives only on the machine it describes
+is a courtesy, not a control.
+
+## 19. Capacity Planning
+
+Current traffic peaks at roughly a third of writer capacity. Growth is driven
+by producer count rather than per-producer volume, so capacity reviews focus
+on the producer onboarding pipeline. Each new producer submits an expected
+daily volume and peak burst shape; onboarding without those numbers is
+deferred, politely and firmly.
+
+Disk sizing follows from the retention window and average payload size, plus
+headroom for a replay-heavy week. The sizing spreadsheet is reviewed whenever
+average payload size moves by more than twenty percent, which has happened
+twice, both times because a producer began embedding free-text notes in events
+that were supposed to carry codes.
+
+If traffic outgrows the single writer, the planned escape is partitioning by
+routing key with per-partition sequences, accepting that cross-partition order
+becomes the consumers' problem. That is a breaking change for consumers and
+needs a programme of work, not a configuration flag. Naming the escape route
+now keeps the current design honest about its ceiling.
+
+## 20. Regional Layout
+
+The primary deployment runs in the home region with its standby in a second
+availability zone. For disaster recovery exercises, the
+fallback region is eu-west-3, chosen because its capacity profile matches
+production and its network path to finance storage has been measured rather
+than assumed. Exercises run twice a year and include producer retry behaviour,
+because a fallback that producers cannot reach is a diagram, not a capability.
+The exercise checklist also confirms that the standard ingress
+limit is 250 requests per minute in the fallback deployment, since a regional
+move that silently changes producer allowances would create a second incident
+inside the first one.
+
+Regional failover is a manual decision. Automatic regional promotion was
+rejected after a tabletop exercise showed how easily a network partition
+could produce two primaries with divergent sequences. Manual promotion is
+slower and requires an incident commander, and those are features when the
+alternative is reconciling two histories by hand.
+
+During an exercise, success means consumers resume from checkpoints in the
+fallback region without sequence reuse, producers reconnect without operator
+intervention, and the audit trail shows who declared the exercise and when.
+Anything less is recorded as a finding with an owner, not explained away.
+
+## 21. Open Questions
+
+- Should replay requests require a second approver above a certain range size?
+  Current practice relies on audit visibility; the next audit review may
+  change that.
+- Is the long-poll wait long enough for the slowest consumer, or does it
+  merely hide polling behaviour that batching would fix?
+- When payload schema versions multiply, who owns retiring the oldest one?
+  Today the answer is whoever notices, which is not an answer.
+- Does the dead-letter store need its own retention rule, or should it follow
+  the payload window? Legal review has been requested twice.
+
+Open questions are reviewed monthly. An item that survives three reviews
+without an owner is escalated to the engineering manager, because an unowned
+question in a handbook is usually a decision being made by default elsewhere.
+
+## 22. Glossary of Operational Phrases
+
+| Phrase | What it actually means |
+| --- | --- |
+| Queue is hot | Writer queue depth is near its bound |
+| Standby is cold | Replication lag is growing, failover posture degraded |
+| Consumer is parked | Checkpoint has not advanced and no errors are logged |
+| Segment pressure | Disk headroom is shrinking faster than retention frees it |
+| Clean promotion | Failover completed with no confirmed events lost |
+
+Using shared phrases in incident channels shortens explanations, but each
+phrase must still be followed by numbers. "Queue is hot" starts a response;
+the depth, the bound, and the top producer are what let anyone act on it.

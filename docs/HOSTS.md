@@ -1,11 +1,12 @@
-# Host compatibility (0.3.2 Host-Only Edition)
+# Host compatibility (0.4.0 Host-Only Edition)
 
 | Host | Status | Evidence |
 |---|---|---|
 | Generic MCP stdio host | VERIFIED | initialize, tools/list 14 tools, state_write, restart, state_read, plan, gate, handoff in temp dir, exit 0 |
-| Codex | NOT VERIFIED | not launched/configured in this environment |
-| Claude Code | NOT VERIFIED | not launched/configured in this environment |
-| DeepSeek-based hosts | NOT VERIFIED | not launched/configured in this environment |
+| Codex | UNVERIFIED | not launched/configured in this environment |
+| Claude Code | UNVERIFIED | not launched/configured in this environment |
+| DeepSeek-based hosts | UNVERIFIED | not launched/configured in this environment |
+| Qoder | UNVERIFIED | not launched/configured in this environment |
 
 Generic MCP example (verified transport):
 ```json

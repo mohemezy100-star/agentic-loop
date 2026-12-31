@@ -1,0 +1,91 @@
+name: Release artifacts
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+permissions:
+  contents: read
+jobs:
+  build:
+    name: build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            ext: ""
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            ext: ".exe"
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            ext: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: Smoke version and package artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+          test -n "$version"
+          bin="target/release/agentic-loop${{ matrix.ext }}"
+          actual="$("$bin" --version)"
+          echo "version output: $actual"
+          test "$actual" = "agentic-loop $version"
+          artifact="agentic-loop-$version-${{ matrix.target }}.tar.gz"
+          mkdir -p dist/pkg
+          cp "$bin" "dist/pkg/agentic-loop${{ matrix.ext }}"
+          cp README.md LICENSE dist/pkg/
+          tar -czf "dist/$artifact" -C dist/pkg .
+          (cd dist && sha256sum "$artifact" > "$artifact.sha256")
+          cat "dist/$artifact.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agentic-loop-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+          retention-days: 7
+          if-no-files-found: error
+  release:
+    name: draft pre-release (tag only)
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Verify checksums and tag, create draft pre-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+          test "$GITHUB_REF_NAME" = "v$version"
+          cd dist
+          sha256sum -c ./*.tar.gz.sha256
+          cat ./*.tar.gz.sha256 > SHA256SUMS
+          cd ..
+          gh release create "$GITHUB_REF_NAME" \
+            --draft \
+            --prerelease \
+            --title "agentic-loop $GITHUB_REF_NAME (alpha)" \
+            --notes "Draft pre-release created by the release workflow. Artifacts are unsigned; verify each download against SHA256SUMS. The owner reviews and publishes manually; this workflow never publishes automatically." \
+            dist/*.tar.gz dist/SHA256SUMS

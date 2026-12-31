@@ -6,6 +6,12 @@
 /audit.log
 /.agentic/
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+credentials.json
 
 *.tmp
 
