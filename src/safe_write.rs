@@ -30,6 +30,7 @@ fn is_private_state(target: &Path) -> bool {
 }
 
 /// OpenOptions creating new files owner-only on Unix.
+#[allow(unused_mut)] // mut only used on Unix
 fn private_open_options() -> std::fs::OpenOptions {
     let mut options = std::fs::OpenOptions::new();
     #[cfg(unix)]
@@ -68,6 +69,7 @@ fn match_existing_mode(_file: &std::fs::File, _existing: &Path) -> std::io::Resu
 
 /// Create `dir` if missing; a new `.agentic` is 0700 on Unix.
 /// An existing directory's mode is never changed.
+#[allow(unused_mut)] // mut only used on Unix
 pub fn ensure_dir(dir: &Path) -> Result<()> {
     if dir.exists() {
         return Ok(());
