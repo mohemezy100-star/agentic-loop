@@ -363,16 +363,22 @@ fn recover_stale_lock(
     let Some(_claim) = claim_recovery(&claim_path, token, now, threshold) else {
         return retry_create_once(path, token, now);
     };
-    match inspect_lock(path) {
-        Some(current) if same_lock(snap, &current) && lock_is_stale(&current, now, threshold) => {
-            if remove_verified_stale(path, &current, token) {
-                retry_create_once(path, token, now)
-            } else {
-                Err(Error::Blocked("write lock held by another process".into()))
+    // Bounded removal retries absorb transient sharing
+    // violations (Windows) while another process inspects.
+    for _ in 0..50 {
+        match inspect_lock(path) {
+            Some(current)
+                if same_lock(snap, &current) && lock_is_stale(&current, now, threshold) =>
+            {
+                if remove_verified_stale(path, &current, token) {
+                    return retry_create_once(path, token, now);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
             }
+            _ => break,
         }
-        _ => Err(Error::Blocked("write lock held by another process".into())),
     }
+    Err(Error::Blocked("write lock held by another process".into()))
 }
 
 pub fn acquire_lock(workspace: &Path, dir: &Path) -> Result<WriteLock> {
@@ -521,6 +527,7 @@ mod lock_tests {
         let path = dir.join(".agentic-write.lock");
         let target = ws.join("target.txt");
         std::fs::write(&target, "precious\n").unwrap();
+        let _ = &path;
         #[cfg(unix)]
         {
             std::os::unix::fs::symlink(&target, &path).unwrap();
