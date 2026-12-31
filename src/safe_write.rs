@@ -288,50 +288,90 @@ fn same_lock(a: &LockSnapshot, b: &LockSnapshot) -> bool {
         && a.modified == b.modified
 }
 
-/// Recover a stale lock. Renaming the stale file to a unique
-/// recovery path is the single-winner step: only one process
-/// can rename it away. The loser retries creation exactly once
-/// and then fails closed. The renamed file is verified against
-/// the inspected snapshot before deletion, so a fresh
-/// replacement lock displaced by the rename is restored, not
-/// deleted (residual window documented in THREAT_MODEL).
-fn recover_stale_lock(
-    path: &Path,
-    snap: &LockSnapshot,
-    token: &str,
-    now: std::time::SystemTime,
-) -> Result<WriteLock> {
+/// Remove a verified stale file via rename to a unique path.
+/// Returns false when another process won the rename or the
+/// renamed file is not the inspected snapshot (a live
+/// replacement is restored, never deleted).
+fn remove_verified_stale(path: &Path, snap: &LockSnapshot, token: &str) -> bool {
     let recovery = path.with_file_name(format!(".agentic-write.lock.recovery-{token}"));
     if std::fs::rename(path, &recovery).is_err() {
-        // Another process recovered or released first.
-        return match try_create_lock(path, token, now) {
-            Ok(guard) => Ok(guard),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                Err(Error::Blocked("write lock held by another process".into()))
-            }
-            Err(e) => Err(e.into()),
-        };
+        return false;
     }
     let verified = inspect_lock(&recovery)
         .map(|moved| same_lock(snap, &moved))
         .unwrap_or(false);
     if !verified {
-        // We displaced a different (live) lock. Restore it if
-        // the lock path is still free; never delete it.
         if std::fs::symlink_metadata(path).is_err() {
             let _ = std::fs::rename(&recovery, path);
         }
-        return Err(Error::Blocked("write lock held by another process".into()));
+        return false;
     }
-    // Verified stale: removing the recovery path removes the
-    // stale file itself, or only the link for a symlinked lock.
-    std::fs::remove_file(&recovery).map_err(Error::from)?;
+    // Removing the recovery path removes the stale file itself,
+    // or only the link for a symlinked lock.
+    std::fs::remove_file(&recovery).is_ok()
+}
+
+/// Retry creation exactly once after losing a recovery race;
+/// fail closed if another lock now exists.
+fn retry_create_once(path: &Path, token: &str, now: std::time::SystemTime) -> Result<WriteLock> {
     match try_create_lock(path, token, now) {
         Ok(guard) => Ok(guard),
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
             Err(Error::Blocked("write lock held by another process".into()))
         }
         Err(e) => Err(e.into()),
+    }
+}
+
+/// Claim exclusive recovery rights via a claim file, so only
+/// one process renames the stale lock at a time. A stale claim
+/// (crashed recoverer) is itself removed after verification.
+fn claim_recovery(
+    claim_path: &Path,
+    token: &str,
+    now: std::time::SystemTime,
+    threshold: std::time::Duration,
+) -> Option<WriteLock> {
+    match try_create_lock(claim_path, token, now) {
+        Ok(guard) => Some(guard),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            let snap = inspect_lock(claim_path)?;
+            if lock_is_stale(&snap, now, threshold)
+                && remove_verified_stale(claim_path, &snap, token)
+            {
+                try_create_lock(claim_path, token, now).ok()
+            } else {
+                None
+            }
+        }
+        Err(_) => None,
+    }
+}
+
+/// Recover a stale lock under the recovery claim. The lock is
+/// re-inspected under the claim: if it is no longer the exact
+/// stale snapshot, recovery aborts and fails closed, so a live
+/// replacement lock is never renamed away by a late recoverer.
+fn recover_stale_lock(
+    path: &Path,
+    snap: &LockSnapshot,
+    token: &str,
+    now: std::time::SystemTime,
+    threshold: std::time::Duration,
+) -> Result<WriteLock> {
+    let claim_path = path.with_file_name(".agentic-write.lock.recovery-claim");
+    let Some(_claim) = claim_recovery(&claim_path, token, now, threshold) else {
+        return retry_create_once(path, token, now);
+    };
+    match inspect_lock(path) {
+        Some(current) if same_lock(snap, &current) && lock_is_stale(&current, now, threshold) => {
+            if remove_verified_stale(path, &current, token) {
+                retry_create_once(path, token, now)
+            } else {
+                Err(Error::Blocked("write lock held by another process".into()))
+            }
+        }
+        _ => Err(Error::Blocked("write lock held by another process".into())),
     }
 }
 
@@ -371,7 +411,7 @@ fn acquire_lock_with(
                     // Vanished between create and inspect: retry.
                     None => continue,
                     Some(snap) if lock_is_stale(&snap, now, threshold) => {
-                        return recover_stale_lock(&path, &snap, &token, now);
+                        return recover_stale_lock(&path, &snap, &token, now, threshold);
                     }
                     Some(_) => {
                         std::thread::sleep(std::time::Duration::from_millis(10));

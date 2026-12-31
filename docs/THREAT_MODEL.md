@@ -62,10 +62,12 @@ newest timestamp (creation time when parseable, else file
 modification time for empty/old-format/corrupt content) is
 older than 300 seconds is recovered as stale from a crashed
 holder. Fresh, corrupt-fresh, and future-dated locks fail
-closed and are left unchanged. Recovery renames the stale
-file to a unique path (single winner), verifies it is the
-inspected lock before deleting it, and retries creation
-exactly once. Release deletes the lock only when its token
+closed and are left unchanged. Recovery first claims
+exclusive recovery rights with a claim file (a stale claim
+from a crashed recoverer is itself recovered), re-inspects
+the lock under the claim, renames the stale file to a unique
+path, verifies it is the inspected lock before deleting it,
+and retries creation exactly once; losers fail closed. Release deletes the lock only when its token
 still matches the guard, and a symlinked lock path is never
 read, written, or deleted through: recovery removes only
 the link itself.
