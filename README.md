@@ -12,7 +12,23 @@ memory (state/recall), and compression tools over MCP.
 No provider keys enter this process; 0 API keys required.
 
 Version **0.4.0 Host-Only Edition**. Rust 2021, std-only, zero
-crates. License: MIT (see LICENSE). Publish BLOCKED only by
+crates. Memory: `.agentic/memory.jsonl` is capped at 4 MiB. Below
+the cap it is append-only and existing lines are never
+rewritten. When an append would cross the cap, rotation
+under the write lock keeps the newest complete lines fitting
+the 3 MiB rotation target (75% of the cap, including the new
+entry) and drops the oldest entries; there is no archive
+file and no summarization, so dropped entries are gone and
+memory is not permanent storage. A single entry larger than
+the rotation target is rejected with the file unchanged.
+Recall reads at most the newest cap-sized line-aligned tail,
+so a legacy oversized file never loads unbounded data, and
+its first append rotates it back under the cap. The
+memory-store response reports `rotated` alongside `stored`.
+Back up `.agentic/memory.jsonl` yourself if you need a
+permanent record.
+
+License: MIT (see LICENSE). Publish BLOCKED only by
 owner tag/publish authorization.
 
 ## Build and host configuration

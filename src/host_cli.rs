@@ -418,8 +418,11 @@ fn dispatch(
                     Some(Value::Array(items)) => items.iter().filter_map(Value::as_str).collect(),
                     _ => Vec::new(),
                 };
-                let stored = memory.store(req_str(input, "text")?, &tags)?;
-                Ok(obj(vec![("stored", Value::Bool(stored))]))
+                let outcome = memory.store(req_str(input, "text")?, &tags)?;
+                Ok(obj(vec![
+                    ("stored", Value::Bool(outcome.stored)),
+                    ("rotated", Value::Bool(outcome.rotated)),
+                ]))
             } else {
                 let records = memory.recall(req_str(input, "query")?)?;
                 Ok(obj(vec![(

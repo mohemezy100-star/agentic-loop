@@ -135,8 +135,53 @@ pub fn read_checked(workspace: &Path, target: &Path) -> Result<Option<String>> {
         .map_err(Error::from)
 }
 
+/// Bounded tail read: canonical containment as `read_checked`,
+/// but at most the newest `max_bytes`, aligned to a line
+/// boundary (a partial first line is dropped). Returns the
+/// tail bytes and the total file length, so callers can tell
+/// a legacy oversized file from a below-cap one without ever
+/// loading unbounded data into memory.
+pub fn read_checked_tail(
+    workspace: &Path,
+    target: &Path,
+    max_bytes: usize,
+) -> Result<Option<(Vec<u8>, u64)>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let root = workspace.canonicalize().map_err(Error::from)?;
+    let real = match target.canonicalize() {
+        Ok(real) => real,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.into()),
+    };
+    if !real.starts_with(&root) {
+        return Err(Error::Denied("read path escapes workspace".into()));
+    }
+    let mut file = std::fs::File::open(&real).map_err(Error::from)?;
+    let total = file.metadata().map_err(Error::from)?.len();
+    let start = total.saturating_sub(max_bytes as u64);
+    file.seek(SeekFrom::Start(start)).map_err(Error::from)?;
+    let mut bytes = Vec::with_capacity((total - start) as usize);
+    file.read_to_end(&mut bytes).map_err(Error::from)?;
+    if start > 0 {
+        // Drop the partial first line; keep complete lines only.
+        match bytes.iter().position(|b| *b == b'\n') {
+            Some(pos) => {
+                bytes.drain(..=pos);
+            }
+            None => bytes.clear(),
+        }
+    }
+    Ok(Some((bytes, total)))
+}
+
 /// Atomic write via unique exclusively-created temp + rename.
 pub fn write_atomic(workspace: &Path, target: &Path, body: &str) -> Result<()> {
+    write_atomic_bytes(workspace, target, body.as_bytes())
+}
+
+/// Atomic write of exact bytes; same checks and private-state
+/// permissions as `write_atomic`.
+pub fn write_atomic_bytes(workspace: &Path, target: &Path, body: &[u8]) -> Result<()> {
     let target = check_target(workspace, target)?;
     // Legacy fixed temp names (e.g. STATE.md.tmp) must not be symlinks.
     let legacy_tmp = target.with_extension("md.tmp");
@@ -160,7 +205,7 @@ pub fn write_atomic(workspace: &Path, target: &Path, body: &str) -> Result<()> {
         }
     };
     let result = file
-        .write_all(body.as_bytes())
+        .write_all(body)
         .and_then(|()| file.sync_all())
         .map_err(Error::from)
         .and_then(|()| {
