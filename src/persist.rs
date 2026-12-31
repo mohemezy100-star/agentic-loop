@@ -53,10 +53,10 @@ impl Store {
     }
 
     pub fn load(&self) -> Result<Snapshot> {
-        let raw = match std::fs::read_to_string(self.file()) {
-            Ok(raw) => raw,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Snapshot::default()),
-            Err(e) => return Err(e.into()),
+        let workspace = self.dir.parent().unwrap_or(Path::new("."));
+        let raw = match crate::safe_write::read_checked(workspace, &self.file())? {
+            Some(raw) => raw,
+            None => return Ok(Snapshot::default()),
         };
         if raw.len() > MAX_STATE_BYTES {
             return Err(Error::Blocked("persist oversized".into()));

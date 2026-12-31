@@ -36,3 +36,17 @@ mentioning token/secret/password are preserved.
 Limits: pattern redaction is not a complete secret scanner.
 Encoded, split, unknown-format, or previously stored secrets
 may not be detected. No entropy-only detection is used.
+
+## TOCTOU residual risk
+
+Pinned reads canonicalize the final target and require
+containment; pinned writes canonicalize the parent, reject
+symlinked destinations, create the temp file with create_new
+in the same parent, recheck before rename, and clean up on
+failure. Append rejects symlinked targets and parents.
+
+Residual risk, not eliminated: an attacker who can write
+inside the workspace between check and open or rename may
+swap a path component. Std only provides no portable openat2
+or O_NOFOLLOW equivalent. The workspace must not be writable
+by untrusted processes.

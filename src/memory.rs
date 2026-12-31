@@ -76,10 +76,14 @@ impl Memory {
     }
 
     pub fn load(&self) -> Result<Vec<Record>> {
-        let text = match std::fs::read_to_string(&self.path) {
-            Ok(text) => text,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(e) => return Err(e.into()),
+        let workspace = self
+            .path
+            .parent()
+            .and_then(Path::parent)
+            .unwrap_or(Path::new("."));
+        let text = match crate::safe_write::read_checked(workspace, &self.path)? {
+            Some(text) => text,
+            None => return Ok(Vec::new()),
         };
         let mut records = Vec::new();
         for line in text.lines().filter(|l| !l.trim().is_empty()) {

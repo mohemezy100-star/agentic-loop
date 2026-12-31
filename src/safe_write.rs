@@ -37,6 +37,25 @@ fn check_target(workspace: &Path, target: &Path) -> Result<PathBuf> {
     Ok(parent_real.join(name))
 }
 
+/// Read a pinned file: canonicalize the final target and
+/// require containment before opening the canonical path.
+/// A symlink to inside may be read; outside is rejected.
+/// Returns Ok(None) when the file does not exist.
+pub fn read_checked(workspace: &Path, target: &Path) -> Result<Option<String>> {
+    let root = workspace.canonicalize().map_err(Error::from)?;
+    let real = match target.canonicalize() {
+        Ok(real) => real,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.into()),
+    };
+    if !real.starts_with(&root) {
+        return Err(Error::Denied("read path escapes workspace".into()));
+    }
+    std::fs::read_to_string(&real)
+        .map(Some)
+        .map_err(Error::from)
+}
+
 /// Atomic write via unique exclusively-created temp + rename.
 pub fn write_atomic(workspace: &Path, target: &Path, body: &str) -> Result<()> {
     let target = check_target(workspace, target)?;
@@ -65,7 +84,15 @@ pub fn write_atomic(workspace: &Path, target: &Path, body: &str) -> Result<()> {
         .write_all(body.as_bytes())
         .and_then(|()| file.sync_all())
         .map_err(Error::from)
-        .and_then(|()| std::fs::rename(&tmp, &target).map_err(Error::from));
+        .and_then(|()| {
+            // Recheck containment and destination before rename;
+            // on failure the temp is cleaned and original intact.
+            let checked = check_target(workspace, &target)?;
+            if checked != target {
+                return Err(Error::Denied("write path changed during write".into()));
+            }
+            std::fs::rename(&tmp, &target).map_err(Error::from)
+        });
     #[cfg(unix)]
     if result.is_ok() {
         if let Ok(dir) = std::fs::File::open(parent) {
@@ -81,6 +108,11 @@ pub fn write_atomic(workspace: &Path, target: &Path, body: &str) -> Result<()> {
 /// Append after the same checks; refuses symlink targets.
 pub fn append_checked(workspace: &Path, target: &Path, line: &str) -> Result<()> {
     let target = check_target(workspace, target)?;
+    // Recheck immediately before opening; residual race between
+    // this check and open is documented, not eliminated.
+    if check_target(workspace, &target)? != target {
+        return Err(Error::Denied("append path changed".into()));
+    }
     let mut file = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
