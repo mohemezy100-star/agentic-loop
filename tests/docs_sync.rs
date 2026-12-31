@@ -169,7 +169,7 @@ fn printed_config_matches_install_guides() {
     for (host, guide) in guides {
         let printed = config_block(host, "/absolute/path/to/agentic-loop").expect("config");
         assert!(
-            guide.contains(printed.trim_end()),
+            guide.replace("\r\n", "\n").contains(printed.trim_end()),
             "{host} guide drifted from printed config:\n{printed}"
         );
         assert!(
