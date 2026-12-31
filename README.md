@@ -181,6 +181,17 @@ std-only file operations leave a residual race (see
 docs/THREAT_MODEL.md), so the workspace must not be writable
 by untrusted processes.
 
+Permissions: on Unix, private state under `.agentic/`
+(state.json, memory.jsonl, write lock, recovery claim) is
+created owner-only (0600) before content is written, existing
+private files are tightened to 0600 on write/append, and a
+newly created `.agentic` directory is 0700; an existing
+`.agentic` directory mode is left unchanged. `STATE.md` is a
+user-visible handoff: newly created 0600, existing mode
+preserved on replace. On Windows, std cannot set ACLs, so
+state files inherit the workspace ACLs; there is no Windows
+owner-only protection claim.
+
 License: MIT (see LICENSE). Publish BLOCKED only by owner tag/publish authorization.
 
 ## Breaking change in 0.4.0: gate evidence schema 2

@@ -41,7 +41,7 @@ impl Store {
         }
         let root = workspace.canonicalize().map_err(Error::from)?;
         let dir = root.join(rel);
-        std::fs::create_dir_all(&dir).map_err(Error::from)?;
+        crate::safe_write::ensure_dir(&dir)?;
         if dir.is_symlink() || !dir.canonicalize().map_err(Error::from)?.starts_with(&root) {
             return Err(Error::Denied("persist path escapes workspace".into()));
         }

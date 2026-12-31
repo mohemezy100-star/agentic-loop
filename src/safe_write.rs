@@ -10,12 +10,89 @@ use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
 
+// ---- Private-state permissions (P13) ----
+// On Unix, private state under `.agentic/` is owner-only:
+// files are created 0600 before any content is written and a
+// newly created `.agentic` directory is 0700. An existing
+// `.agentic` directory mode is left unchanged. STATE.md is a
+// user-visible handoff: a new file is 0600, an existing file
+// keeps its mode across atomic replace. On non-Unix (Windows)
+// std cannot set ACLs, so these helpers are honest no-ops and
+// files inherit the workspace ACLs; no owner-only claim there.
+
+/// True for targets directly under a `.agentic` directory.
+fn is_private_state(target: &Path) -> bool {
+    target
+        .parent()
+        .and_then(Path::file_name)
+        .map(|name| name == ".agentic")
+        .unwrap_or(false)
+}
+
+/// OpenOptions creating new files owner-only on Unix.
+fn private_open_options() -> std::fs::OpenOptions {
+    let mut options = std::fs::OpenOptions::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options
+}
+
+/// Tighten an already-open private file to 0600 (Unix).
+#[cfg(unix)]
+fn tighten_private(file: &std::fs::File) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    file.set_permissions(std::fs::Permissions::from_mode(0o600))
+}
+
+#[cfg(not(unix))]
+fn tighten_private(_file: &std::fs::File) -> std::io::Result<()> {
+    Ok(())
+}
+
+/// Set an open file to an existing target's mode (Unix), used
+/// to preserve a user-visible file's mode across rename.
+#[cfg(unix)]
+fn match_existing_mode(file: &std::fs::File, existing: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = std::fs::metadata(existing)?.permissions().mode();
+    file.set_permissions(std::fs::Permissions::from_mode(mode & 0o7777))
+}
+
+#[cfg(not(unix))]
+fn match_existing_mode(_file: &std::fs::File, _existing: &Path) -> std::io::Result<()> {
+    Ok(())
+}
+
+/// Create `dir` if missing; a new `.agentic` is 0700 on Unix.
+/// An existing directory's mode is never changed.
+pub fn ensure_dir(dir: &Path) -> Result<()> {
+    if dir.exists() {
+        return Ok(());
+    }
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    if dir.file_name().map(|n| n == ".agentic").unwrap_or(false) {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    match builder.create(dir) {
+        Ok(()) => Ok(()),
+        // Lost a creation race: fine if it exists now.
+        Err(_) if dir.exists() => Ok(()),
+        Err(e) => Err(e.into()),
+    }
+}
+
 fn check_target(workspace: &Path, target: &Path) -> Result<PathBuf> {
     let root = workspace.canonicalize().map_err(Error::from)?;
     let parent = target
         .parent()
         .ok_or_else(|| Error::Denied("write path has no parent".into()))?;
-    std::fs::create_dir_all(parent).map_err(Error::from)?;
+    ensure_dir(parent)?;
     if parent.is_symlink() {
         return Err(Error::Denied("write parent symlink refused".into()));
     }
@@ -68,7 +145,7 @@ pub fn write_atomic(workspace: &Path, target: &Path, body: &str) -> Result<()> {
     let mut attempt = 0u32;
     let (tmp, mut file) = loop {
         let candidate = parent.join(format!(".agentic-tmp-{}-{}", std::process::id(), attempt));
-        match std::fs::OpenOptions::new()
+        match private_open_options()
             .write(true)
             .create_new(true)
             .open(&candidate)
@@ -90,6 +167,13 @@ pub fn write_atomic(workspace: &Path, target: &Path, body: &str) -> Result<()> {
             let checked = check_target(workspace, &target)?;
             if checked != target {
                 return Err(Error::Denied("write path changed during write".into()));
+            }
+            // Temp was created 0600. Private state stays 0600
+            // (tightening any existing file it replaces); a
+            // user-visible target (STATE.md) keeps its existing
+            // mode, while a newly created one stays 0600.
+            if !is_private_state(&target) && target.exists() {
+                match_existing_mode(&file, &target).map_err(Error::from)?;
             }
             std::fs::rename(&tmp, &target).map_err(Error::from)
         });
@@ -113,11 +197,15 @@ pub fn append_checked(workspace: &Path, target: &Path, line: &str) -> Result<()>
     if check_target(workspace, &target)? != target {
         return Err(Error::Denied("append path changed".into()));
     }
-    let mut file = std::fs::OpenOptions::new()
+    let mut file = private_open_options()
         .create(true)
         .append(true)
         .open(&target)
         .map_err(Error::from)?;
+    // Tighten an existing private file before appending.
+    if is_private_state(&target) {
+        tighten_private(&file).map_err(Error::from)?;
+    }
     writeln!(file, "{line}")
         .and_then(|()| file.sync_all())
         .map_err(Error::from)
@@ -187,7 +275,7 @@ fn try_create_lock(
     token: &str,
     now: std::time::SystemTime,
 ) -> std::io::Result<WriteLock> {
-    let mut file = std::fs::OpenOptions::new()
+    let mut file = private_open_options()
         .write(true)
         .create_new(true)
         .open(path)?;
@@ -403,7 +491,7 @@ fn acquire_lock_with(
     spin_attempts: u32,
 ) -> Result<WriteLock> {
     let root = workspace.canonicalize().map_err(Error::from)?;
-    std::fs::create_dir_all(dir).map_err(Error::from)?;
+    ensure_dir(dir)?;
     if dir.is_symlink() || !dir.canonicalize().map_err(Error::from)?.starts_with(&root) {
         return Err(Error::Denied("lock path escapes workspace".into()));
     }
@@ -579,6 +667,99 @@ mod lock_tests {
         }
         assert_eq!(results.iter().filter(|r| r.is_ok()).count(), 1);
         drop(results);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+}
+
+#[cfg(test)]
+mod permission_tests {
+    use super::*;
+
+    fn fixture(name: &str) -> PathBuf {
+        let seq = LOCK_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let ws = std::env::temp_dir().join(format!(
+            "agentic-perm-test-{}-{name}-{seq}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&ws).unwrap();
+        ws
+    }
+
+    #[cfg(unix)]
+    fn assert_mode(path: &Path, expected: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, expected, "mode of {}", path.display());
+    }
+
+    #[cfg(not(unix))]
+    fn assert_mode(_path: &Path, _expected: u32) {}
+
+    #[cfg(unix)]
+    fn set_mode(path: &Path, mode: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    #[cfg(not(unix))]
+    fn set_mode(_path: &Path, _mode: u32) {}
+
+    #[test]
+    fn new_private_state_file_and_dir_are_owner_only() {
+        let ws = fixture("new-private");
+        let target = ws.join(".agentic/state.json");
+        write_atomic(&ws, &target, "{}\n").unwrap();
+        assert_mode(&target, 0o600);
+        assert_mode(&ws.join(".agentic"), 0o700);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn new_appended_memory_file_is_owner_only() {
+        let ws = fixture("new-memory");
+        let target = ws.join(".agentic/memory.jsonl");
+        append_checked(&ws, &target, "line").unwrap();
+        assert_mode(&target, 0o600);
+        assert_mode(&ws.join(".agentic"), 0o700);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn existing_private_files_tightened_on_write_and_append() {
+        let ws = fixture("tighten");
+        let state = ws.join(".agentic/state.json");
+        let memory = ws.join(".agentic/memory.jsonl");
+        write_atomic(&ws, &state, "a\n").unwrap();
+        append_checked(&ws, &memory, "a").unwrap();
+        set_mode(&state, 0o644);
+        set_mode(&memory, 0o644);
+        write_atomic(&ws, &state, "b\n").unwrap();
+        append_checked(&ws, &memory, "b").unwrap();
+        assert_mode(&state, 0o600);
+        assert_mode(&memory, 0o600);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn lock_file_is_owner_only() {
+        let ws = fixture("lock");
+        let dir = ws.join(".agentic");
+        let guard = acquire_lock(&ws, &dir).unwrap();
+        assert_mode(&dir.join(".agentic-write.lock"), 0o600);
+        assert_mode(&dir, 0o700);
+        drop(guard);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn state_md_new_owner_only_existing_mode_preserved() {
+        let ws = fixture("state-md");
+        let target = ws.join("STATE.md");
+        write_atomic(&ws, &target, "a\n").unwrap();
+        assert_mode(&target, 0o600);
+        set_mode(&target, 0o644);
+        write_atomic(&ws, &target, "b\n").unwrap();
+        assert_mode(&target, 0o644);
         let _ = std::fs::remove_dir_all(&ws);
     }
 }

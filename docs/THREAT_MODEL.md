@@ -82,3 +82,20 @@ restored, and between release check and delete a swap is
 possible. A holder stalled longer than 300 seconds (for
 example a hung filesystem) can lose its lock. The workspace
 must not be writable by untrusted processes.
+
+## Private-state permissions
+
+On Unix, private state files under `.agentic/` (state.json,
+memory.jsonl, the write lock, and the recovery claim) are
+created with mode 0600 at creation time, before any content
+is written; existing private files are tightened to 0600
+when appended to or atomically replaced. A newly created
+`.agentic` directory is 0700; an existing `.agentic`
+directory's mode is left unchanged, so a pre-existing
+world-readable directory stays that way until the owner
+fixes it. `STATE.md` is a user-visible handoff file: created
+0600 when new, existing mode preserved on atomic replace.
+
+On Windows, std cannot set Windows ACLs, so state files
+inherit the workspace ACLs. No Windows owner-only protection
+is claimed; protect the workspace directory itself there.
