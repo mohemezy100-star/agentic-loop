@@ -23,6 +23,10 @@ use crate::redact::{contains_private_key, redact};
 pub const MAX_INPUT_BYTES: usize = 4 * 1024 * 1024;
 // Default budgets when the host does not pass one.
 pub const DEFAULT_COMPRESS_TOKENS: u64 = 500;
+/// Gate evidence schema version. The pre-0.4.0 unversioned
+/// schema (command/exit_code/output_sha256/git_head/summary)
+/// is implicit version 1 and is rejected.
+pub const GATE_SCHEMA_VERSION: u64 = 2;
 // ==================================================================
 
 fn text(value: &str) -> Value {
@@ -218,7 +222,23 @@ fn validate_reference(workspace: &Path, reference: &str) -> Result<String> {
     }
     Ok(normalized.trim_start_matches("./").to_string())
 }
+fn validate_schema_version(input: &Value) -> Result<()> {
+    match input.get("schema_version") {
+        None => Err(Error::Invalid(format!(
+            "gate schema_version missing: send schema_version {GATE_SCHEMA_VERSION} (evidence array kind/summary/reference); unversioned schema 1 is rejected"
+        ))),
+        Some(Value::Number(value)) if *value == GATE_SCHEMA_VERSION as f64 => Ok(()),
+        Some(Value::Number(value)) => Err(Error::Invalid(format!(
+            "gate schema_version {} unsupported: only schema_version {GATE_SCHEMA_VERSION} accepted",
+            *value as i64
+        ))),
+        Some(_) => Err(Error::Invalid(format!(
+            "gate schema_version must be the number {GATE_SCHEMA_VERSION}"
+        ))),
+    }
+}
 fn validate_evidence(workspace: &Path, input: &Value) -> Result<Vec<String>> {
+    validate_schema_version(input)?;
     let items = match input.get("evidence") {
         Some(Value::Array(items)) => items,
         _ => {
@@ -227,6 +247,11 @@ fn validate_evidence(workspace: &Path, input: &Value) -> Result<Vec<String>> {
             ))
         }
     };
+    if items.is_empty() {
+        return Err(Error::Invalid(
+            "gate evidence must be a non-empty array".into(),
+        ));
+    }
     let mut rendered = Vec::new();
     for item in items {
         let fields = match item {
@@ -243,18 +268,28 @@ fn validate_evidence(workspace: &Path, input: &Value) -> Result<Vec<String>> {
             ));
         }
         let kind = req_str(item, "kind")?;
+        if kind.trim().is_empty() {
+            return Err(Error::Invalid("evidence kind empty".into()));
+        }
         if !matches!(kind, "test" | "build" | "lint" | "file" | "log" | "review") {
             return Err(Error::Invalid(format!(
                 "evidence kind must be test|build|lint|file|log|review: {kind}"
             )));
         }
         let summary = req_str(item, "summary")?;
+        if summary.trim().is_empty() {
+            return Err(Error::Invalid("evidence summary empty".into()));
+        }
         if generic_text(summary) {
             return Err(Error::Invalid(format!(
                 "evidence summary too generic: {summary}"
             )));
         }
-        let reference = validate_reference(workspace, req_str(item, "reference")?)?;
+        let reference_raw = req_str(item, "reference")?;
+        if reference_raw.trim().is_empty() {
+            return Err(Error::Invalid("evidence reference empty".into()));
+        }
+        let reference = validate_reference(workspace, reference_raw)?;
         rendered.push(format!("{kind}: {summary} [{reference}]"));
     }
     Ok(rendered)
@@ -556,6 +591,7 @@ fn dispatch(
                 ("goal", text(goal)),
                 ("verdict", text(verdict)),
                 ("evidence_count", num(evidence.len() as u64)),
+                ("schema_version", num(GATE_SCHEMA_VERSION)),
                 ("fingerprint", text(&print)),
                 ("fingerprint_kind", text("fnv1a64-non-cryptographic")),
                 ("attempts", num(attempts)),
@@ -639,6 +675,7 @@ fn allowed_fields(command: &str) -> Option<&'static [&'static str]> {
         "tool-output" | "state-write" => &["text"],
         "plan" => &["goal", "steps"],
         "gate" => &[
+            "schema_version",
             "goal",
             "steps",
             "verdict",
@@ -662,7 +699,9 @@ fn validate(command: &str, input: &Value) -> Result<()> {
             return Err(Error::Invalid(format!("unknown field: {name}")));
         }
         let ok = match name.as_str() {
-            "budget_tokens" => matches!(value, Value::Number(n) if *n >= 0.0),
+            "budget_tokens" | "schema_version" => {
+                matches!(value, Value::Number(n) if *n >= 0.0)
+            }
             "items" | "files" | "paths" | "tags" | "steps" | "evidence" => {
                 matches!(value, Value::Array(_))
             }

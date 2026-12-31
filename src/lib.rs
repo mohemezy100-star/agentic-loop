@@ -1,4 +1,4 @@
-//! agentic-loop 0.3.2 Host-Only Edition: MCP stdio layer inside
+//! agentic-loop 0.4.0 Host-Only Edition: MCP stdio layer inside
 //! host agents. Not a standalone agent, dashboard, or provider client.
 #![forbid(unsafe_code)]
 pub mod bench;

@@ -145,6 +145,7 @@ fn tool_schema(command: &str) -> Value {
         ),
         "gate" => schema(
             vec![
+                ("schema_version", "integer"),
                 ("goal", "string"),
                 ("steps", "array"),
                 ("verdict", "string"),
@@ -152,7 +153,7 @@ fn tool_schema(command: &str) -> Value {
                 ("reason", "string"),
                 ("next_action", "string"),
             ],
-            &["goal", "steps", "verdict", "evidence"],
+            &["schema_version", "goal", "steps", "verdict", "evidence"],
         ),
         "handoff" => schema(
             vec![

@@ -1,4 +1,4 @@
-# Install guides — agentic-loop 0.3.2
+# Install guides — agentic-loop 0.4.0
 
 ## Matrix
 
@@ -12,7 +12,7 @@
 
 ## Rules
 
-- Version evidence: `agentic-loop 0.3.2` from `--version`, observed 2026-12-31.
+- Version evidence: `agentic-loop 0.4.0` from `--version`, observed 2026-12-31.
 - Build: `cargo build --release`; binary `target/release/agentic-loop`. No package-registry install is proven or documented.
 - Host-only MCP stdio; Rust2021 std-only; 0 API keys.
 - Project-local config only; never edit home/global host config from these guides.

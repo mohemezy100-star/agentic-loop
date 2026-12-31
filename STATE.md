@@ -1,7 +1,7 @@
 # STATE
 
 - Done through 95.6; Repair 10 pinning done; C01 deferral recorded. Next: C02.
-- Version 0.3.2 Host-Only Edition; MIT; tests 92.
+- Version 0.4.0 Host-Only Edition; MIT; tests 93.
 - CI 52834811781 at 752576c: Ubuntu, Windows, macOS success.
 - Historical artifact agentic-loop-0.3.0-linux-x86_64.tar.gz superseded.
 - Publish BLOCKED pending owner tag/publish authorization.

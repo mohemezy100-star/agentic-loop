@@ -1,4 +1,4 @@
-# agentic-loop — 0.3.2 Host-Only Edition
+# agentic-loop — 0.4.0 Host-Only Edition
 
 ## Host-only MCP discipline/memory/compression layer
 
@@ -11,7 +11,7 @@ access. This layer provides discipline (plan/gate/handoff),
 memory (state/recall), and compression tools over MCP.
 No provider keys enter this process; 0 API keys required.
 
-Version **0.3.2 Host-Only Edition**. Rust 2021, std-only, zero
+Version **0.4.0 Host-Only Edition**. Rust 2021, std-only, zero
 crates. License: MIT (see LICENSE). Publish BLOCKED only by
 owner tag/publish authorization.
 
@@ -98,7 +98,8 @@ generic-MCP; no host-specific fields. Records are
 PASS example (`agentic_gate` arguments):
 
 ```json
-{"goal":"ship gate","steps":[{"action":"run tests","gate":"cargo test"}],
+{"schema_version":2,"goal":"ship gate",
+ "steps":[{"action":"run tests","gate":"cargo test"}],
  "verdict":"pass",
  "evidence":[{"kind":"test","summary":"cargo test 42 passed",
               "reference":"tests/gate.rs"}]}
@@ -107,14 +108,21 @@ PASS example (`agentic_gate` arguments):
 FAIL example:
 
 ```json
-{"goal":"ship gate","steps":[{"action":"run tests","gate":"cargo test"}],
- "verdict":"fail","evidence":[],
+{"schema_version":2,"goal":"ship gate",
+ "steps":[{"action":"run tests","gate":"cargo test"}],
+ "verdict":"fail",
+ "evidence":[{"kind":"log","summary":"cargo test 1 failed in gate",
+              "reference":"STATE.md"}],
  "reason":"cargo test 1 failed in gate",
  "next_action":"fix the failing gate test"}
 ```
 
-- PASS needs 1+ evidence items, each exactly
-  `kind`/`summary`/`reference`.
+- `schema_version: 2` is required. Missing, version 1
+  (the pre-0.4.0 unversioned schema), and unknown versions
+  are rejected with a clear error.
+- Evidence must be a non-empty array for every verdict;
+  each item has exactly `kind`/`summary`/`reference`,
+  all non-empty.
 - Kinds: `test`, `build`, `lint`, `file`, `log`, `review`.
 - Generic summaries (`done`, `ok`, `passed`, …) are rejected.
 - Reference must be an existing workspace-relative file;
@@ -160,3 +168,31 @@ never verified execution. Publish BLOCKED only by owner
 tag/publish authorization.
 
 License: MIT (see LICENSE). Publish BLOCKED only by owner tag/publish authorization.
+
+## Breaking change in 0.4.0: gate evidence schema 2
+
+Gate evidence changed from flat fields to an evidence array.
+Old (schema 1, unversioned, rejected):
+
+```json
+{"goal":"ship gate","steps":[{"action":"run tests","gate":"cargo test"}],
+ "verdict":"pass","command":"cargo test","exit_code":0,
+ "output_sha256":"<hash>","git_head":"<sha>",
+ "summary":"cargo test 42 passed"}
+```
+
+New (schema 2, required):
+
+```json
+{"schema_version":2,"goal":"ship gate",
+ "steps":[{"action":"run tests","gate":"cargo test"}],
+ "verdict":"pass",
+ "evidence":[{"kind":"test","summary":"cargo test 42 passed",
+              "reference":"tests/gate.rs"}]}
+```
+
+Migration: drop `command`, `exit_code`, `output_sha256`, and
+`git_head`; move `summary` into one evidence item with a
+`kind` and a workspace-relative `reference` file; add
+`"schema_version":2`. FAIL and BLOCKED also need 1+ evidence
+items plus specific `reason` and `next_action`.

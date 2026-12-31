@@ -214,7 +214,7 @@ fn valid_args(name: &str) -> Value {
             r#"{"goal":"g","steps":[{"action":"a","gate":"cargo test"}]}"#.to_string()
         }
         "agentic_gate" => {
-            r#"{"goal":"g","steps":[{"action":"a","gate":"cargo test"}],"verdict":"pass","evidence":[{"kind":"test","summary":"cargo test 84 passed","reference":"STATE.md"}]}"#
+            r#"{"goal":"g","steps":[{"action":"a","gate":"cargo test"}],"schema_version":2,"verdict":"pass","evidence":[{"kind":"test","summary":"cargo test 84 passed","reference":"STATE.md"}]}"#
                 .to_string()
         }
         "agentic_handoff" => {
@@ -296,7 +296,7 @@ fn simulated_host_a_writes_host_b_reads_and_handoffs() {
             let gate = host_a.call(
                 "agentic_gate",
                 parse(&format!(
-                    r#"{{"goal":"g-{label}","steps":{steps},"verdict":"pass","evidence":[{{"kind":"test","summary":"cargo test 84 passed","reference":"STATE.md"}}]}}"#
+                    r#"{{"goal":"g-{label}","steps":{steps},"schema_version":2,"verdict":"pass","evidence":[{{"kind":"test","summary":"cargo test 84 passed","reference":"STATE.md"}}]}}"#
                 ))
                 .expect("gate"),
             );

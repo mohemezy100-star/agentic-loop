@@ -147,13 +147,14 @@ fn main() {
     std::fs::write(dir.join("STATE.md"), "# STATE\nNext: 08\n").expect("state");
     let steps = r#"[{"action":"a","gate":"cargo test"}]"#;
     let pass = format!(
-        r#"{{"goal":"g","steps":{steps},"verdict":"pass","evidence":[{{"kind":"test","summary":"cargo test 90 passed","reference":"STATE.md"}}]}}"#
+        r#"{{"goal":"g","steps":{steps},"schema_version":2,"verdict":"pass","evidence":[{{"kind":"test","summary":"cargo test 90 passed","reference":"STATE.md"}}]}}"#
     );
     let generic = format!(
-        r#"{{"goal":"g","steps":{steps},"verdict":"pass","evidence":[{{"kind":"test","summary":"done","reference":"STATE.md"}}]}}"#
+        r#"{{"goal":"g","steps":{steps},"schema_version":2,"verdict":"pass","evidence":[{{"kind":"test","summary":"done","reference":"STATE.md"}}]}}"#
     );
-    let fail_incomplete =
-        format!(r#"{{"goal":"g","steps":{steps},"verdict":"fail","evidence":[]}}"#);
+    let fail_incomplete = format!(
+        r#"{{"goal":"g","steps":{steps},"schema_version":2,"verdict":"fail","evidence":[{{"kind":"log","summary":"cargo test failed as recorded","reference":"STATE.md"}}]}}"#
+    );
     let handoff = format!(r#"{{"goal":"g","steps":{steps},"verdict":"pass","next":"08"}}"#);
     let mut continuity = 0;
     continuity +=

@@ -28,7 +28,7 @@
 ## Checklist
 
 1. Run `cargo build --release` in the project root.
-2. Run `./target/release/agentic-loop --version`; expect `agentic-loop 0.3.2`.
+2. Run `./target/release/agentic-loop --version`; expect `agentic-loop 0.4.0`.
 3. Back up the target config file to a dated `.bak` copy if it exists.
 4. Edit the `agentic-loop` MCP entry only, using the verified snippet shape.
 5. Confirm args are empty and no API-key env entries exist.
@@ -45,5 +45,5 @@
 
 ## Evidence needed
 
-- None for generic stdio transport at 0.3.2.
+- None for generic stdio transport at 0.4.0.
 - Re-verify after any binary, protocol, or tool-count change.

@@ -20,7 +20,7 @@
 ## Checklist
 
 1. Run `cargo build --release` in the project root.
-2. Run `./target/release/agentic-loop --version`; expect `agentic-loop 0.3.2`.
+2. Run `./target/release/agentic-loop --version`; expect `agentic-loop 0.4.0`.
 3. Back up `.mcp.json` to a dated `.bak` copy if it exists.
 4. Edit the `agentic-loop` MCP entry only, with `command` set to the absolute binary path and empty args; preserve every other entry and setting.
 5. Confirm args are empty and no API-key env entries exist.
@@ -37,7 +37,7 @@
 
 ## Evidence needed
 
-- Host name and host-reported version, plus binary version `0.3.2`.
+- Host name and host-reported version, plus binary version `0.4.0`.
 - Proof of the config path the host actually loads.
 - Fresh session: initialize result and tools/list count = 14.
 - One state read, one gate call, restart, state read, handoff.

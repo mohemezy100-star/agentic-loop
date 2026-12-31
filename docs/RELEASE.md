@@ -1,5 +1,7 @@
 # Release candidate 0.3.2 Host-Only — not tagged or published
 
+Current version: 0.4.0 (gate evidence schema 2). Historical 0.3.2 record below.
+
 Candidate `5e95cc073a51b72c7e64e2262ae5c6073cb500e4` clean-clone
 verified, 63 tests, package 62 files, Linux x86_64 only.
 Artifact `agentic-loop-0.3.2-linux-x86_64.tar.gz`, 385702 bytes,

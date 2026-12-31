@@ -89,7 +89,7 @@ fn plan_gate_handoff_enforcement() {
         run(
             "gate",
             &dir,
-            r#"{"goal":"g","steps":[{"action":"a","gate":"t"}],"verdict":"pass","evidence":[]}"#
+            r#"{"goal":"g","steps":[{"action":"a","gate":"t"}],"schema_version":2,"verdict":"pass","evidence":[]}"#
         )
         .0,
         2
@@ -98,7 +98,7 @@ fn plan_gate_handoff_enforcement() {
         run(
             "gate",
             &dir,
-            r#"{"goal":"g","steps":[{"id":"1","action":"a","gate":"cargo test"}],"verdict":"pass","evidence":[{"kind":"test","summary":"cargo test 62 passed","reference":"STATE.md"}]}"#
+            r#"{"goal":"g","steps":[{"id":"1","action":"a","gate":"cargo test"}],"schema_version":2,"verdict":"pass","evidence":[{"kind":"test","summary":"cargo test 62 passed","reference":"STATE.md"}]}"#
         )
         .0,
         0
@@ -177,6 +177,7 @@ fn schema_contract_all_14_tools() {
                 "goal",
                 "next_action",
                 "reason",
+                "schema_version",
                 "steps",
                 "verdict",
             ],
@@ -231,7 +232,7 @@ fn schema_contract_all_14_tools() {
         ),
         (
             "agentic_gate",
-            r#"{"goal":"g","steps":[{"action":"a","gate":"t"}],"verdict":"pass","evidence":[{"kind":"test","summary":"cargo test 84 passed","reference":"STATE.md"}]}"#,
+            r#"{"goal":"g","steps":[{"action":"a","gate":"t"}],"schema_version":2,"verdict":"pass","evidence":[{"kind":"test","summary":"cargo test 84 passed","reference":"STATE.md"}]}"#,
         ),
         (
             "agentic_handoff",
@@ -263,13 +264,13 @@ fn recorded_gate_enforcement() {
     assert_eq!(run("handoff", &dir, &handoff).0, 2);
     // Failed gate recorded.
     let gate_fail = format!(
-        r#"{{"goal":"g","steps":{steps},"verdict":"fail","evidence":[],"reason":"cargo test 1 failed in gate","next_action":"fix the failing gate test"}}"#
+        r#"{{"goal":"g","steps":{steps},"schema_version":2,"verdict":"fail","evidence":[{{"kind":"log","summary":"cargo test failed as recorded","reference":"STATE.md"}}],"reason":"cargo test 1 failed in gate","next_action":"fix the failing gate test"}}"#
     );
     assert_eq!(run("gate", &dir, &gate_fail).0, 0);
     assert_eq!(run("handoff", &dir, &handoff).0, 2);
     // Recorded pass, unchanged.
     let gate_pass = format!(
-        r#"{{"goal":"g","steps":{steps},"verdict":"pass","evidence":[{{"kind":"test","summary":"cargo test passed password=FAKEEXAMPLE123","reference":"STATE.md"}}]}}"#
+        r#"{{"goal":"g","steps":{steps},"schema_version":2,"verdict":"pass","evidence":[{{"kind":"test","summary":"cargo test passed password=FAKEEXAMPLE123","reference":"STATE.md"}}]}}"#
     );
     assert_eq!(run("gate", &dir, &gate_pass).0, 0);
     let (code, out) = run("handoff", &dir, &handoff);
@@ -331,13 +332,15 @@ fn structured_gate_evidence() {
     let steps = r#"[{"action":"a","gate":"cargo test"}]"#;
     let pass = |summary: &str, reference: &str| {
         format!(
-            r#"{{"goal":"g","steps":{steps},"verdict":"pass","evidence":[{{"kind":"test","summary":"{summary}","reference":"{reference}"}}]}}"#
+            r#"{{"goal":"g","steps":{steps},"schema_version":2,"verdict":"pass","evidence":[{{"kind":"test","summary":"{summary}","reference":"{reference}"}}]}}"#
         )
     };
     // Generic summaries and empty evidence are rejected.
     assert_eq!(run("gate", &dir, &pass("done", "tests/gate.rs")).0, 2);
     assert_eq!(run("gate", &dir, &pass("ok", "tests/gate.rs")).0, 2);
-    let empty = format!(r#"{{"goal":"g","steps":{steps},"verdict":"pass","evidence":[]}}"#);
+    let empty = format!(
+        r#"{{"goal":"g","steps":{steps},"schema_version":2,"verdict":"pass","evidence":[]}}"#
+    );
     assert_eq!(run("gate", &dir, &empty).0, 2);
     // Missing, escaping, and absolute references are rejected.
     assert_eq!(
@@ -368,7 +371,9 @@ fn structured_gate_evidence() {
     assert!(out.contains("asserted_by_host"), "{out}");
     // FAIL/BLOCKED need specific reason and next_action.
     let fail = |extra: &str| {
-        format!(r#"{{"goal":"g2","steps":{steps},"verdict":"fail","evidence":[] {extra}}}"#)
+        format!(
+            r#"{{"goal":"g2","steps":{steps},"schema_version":2,"verdict":"fail","evidence":[{{"kind":"log","summary":"cargo test failed as recorded","reference":"STATE.md"}}] {extra}}}"#
+        )
     };
     assert_eq!(run("gate", &dir, &fail("")).0, 2);
     assert_eq!(
@@ -413,7 +418,52 @@ fn gate_reference_symlink_escape_rejected() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("dir");
     std::os::unix::fs::symlink("/etc/hostname", dir.join("evidence.txt")).expect("symlink");
-    let gate = r#"{"goal":"g","steps":[{"action":"a","gate":"t"}],"verdict":"pass","evidence":[{"kind":"file","summary":"evidence file reviewed fully","reference":"evidence.txt"}]}"#;
+    let gate = r#"{"goal":"g","steps":[{"action":"a","gate":"t"}],"schema_version":2,"verdict":"pass","evidence":[{"kind":"file","summary":"evidence file reviewed fully","reference":"evidence.txt"}]}"#;
     assert_eq!(run("gate", &dir, gate).0, 2);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn gate_schema_version_enforced() {
+    use agentic_loop::host_cli::run;
+    let dir = std::env::temp_dir().join(format!("agentic-schema-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("dir");
+    std::fs::write(dir.join("STATE.md"), "# STATE\nNext: 12\n").expect("state");
+    let steps = r#"[{"action":"a","gate":"cargo test"}]"#;
+    let evidence = r#"[{"kind":"test","summary":"cargo test 92 passed","reference":"STATE.md"}]"#;
+    let gate = |extra: &str, evidence: &str| {
+        format!(r#"{{"goal":"g","steps":{steps},{extra}"verdict":"pass","evidence":{evidence}}}"#)
+    };
+    // Current schema accepted.
+    let (code, out) = run("gate", &dir, &gate(r#""schema_version":2,"#, evidence));
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("\"schema_version\":2"), "{out}");
+    // Missing version rejected.
+    let (code, out) = run("gate", &dir, &gate("", evidence));
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("schema_version missing"), "{out}");
+    // Old implicit version 1 rejected.
+    let (code, out) = run("gate", &dir, &gate(r#""schema_version":1,"#, evidence));
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("unsupported"), "{out}");
+    // Unknown version rejected.
+    let (code, out) = run("gate", &dir, &gate(r#""schema_version":99,"#, evidence));
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("unsupported"), "{out}");
+    // Empty evidence rejected.
+    let (code, out) = run("gate", &dir, &gate(r#""schema_version":2,"#, "[]"));
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("non-empty"), "{out}");
+    // Empty kind, summary, or reference rejected.
+    for item in [
+        r#"[{"kind":"","summary":"cargo test 92 passed","reference":"STATE.md"}]"#,
+        r#"[{"kind":"test","summary":"","reference":"STATE.md"}]"#,
+        r#"[{"kind":"test","summary":"cargo test 92 passed","reference":""}]"#,
+    ] {
+        let (code, out) = run("gate", &dir, &gate(r#""schema_version":2,"#, item));
+        assert_eq!(code, 2, "{item}: {out}");
+        assert!(out.contains("empty"), "{item}: {out}");
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -143,6 +143,7 @@ fn memory_and_private_keys_rejected() {
         assert!(!out.contains("KEYBODY"), "{out}");
     }
     let gate = args(vec![
+        ("schema_version", Value::Number(2.0)),
         ("goal", text("g")),
         (
             "steps",
@@ -225,6 +226,7 @@ fn agentic_dir_symlink_refused() {
 fn concurrent_gate_writers_lose_no_attempts() {
     let dir = workspace("concurrent");
     let gate = args(vec![
+        ("schema_version", Value::Number(2.0)),
         ("goal", text("g")),
         (
             "steps",

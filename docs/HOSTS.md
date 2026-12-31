@@ -1,4 +1,4 @@
-# Host compatibility (0.3.2 Host-Only Edition)
+# Host compatibility (0.4.0 Host-Only Edition)
 
 | Host | Status | Evidence |
 |---|---|---|

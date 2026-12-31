@@ -83,7 +83,7 @@ fn same_pin_different_cwd_continuity_and_asserted_host() {
                 3,
                 "agentic_gate",
                 &format!(
-                    r#"{{"goal":"g","steps":{steps},"verdict":"pass","evidence":[{{"kind":"test","summary":"cargo test 90 passed","reference":"STATE.md"}}]}}"#
+                    r#"{{"goal":"g","steps":{steps},"schema_version":2,"verdict":"pass","evidence":[{{"kind":"test","summary":"cargo test 90 passed","reference":"STATE.md"}}]}}"#
                 ),
             ),
         ],

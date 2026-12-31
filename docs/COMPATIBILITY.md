@@ -1,4 +1,4 @@
-# Compatibility — agentic-loop 0.3.2
+# Compatibility — agentic-loop 0.4.0
 
 ## Matrix
 
@@ -14,7 +14,7 @@
 
 - Suite: `tests/conformance.rs`, spawning the real binary in a temp workspace.
 - Protocol: pre-initialize tools refused; unsupported protocolVersion refused.
-- Initialize: server name and version `0.3.2` asserted.
+- Initialize: server name and version `0.4.0` asserted.
 - Tools: tools/list = 14; every schema has `additionalProperties: false`.
 - Schema = parser: required fields advertised; 1 valid + 1 invalid call per tool.
 - Invalid call: unadvertised `bogus` field rejected as unknown field, `isError: true`.
@@ -31,7 +31,7 @@
 
 ## Evidence needed per named host
 
-- Host name and host-reported version, plus binary version `0.3.2`.
+- Host name and host-reported version, plus binary version `0.4.0`.
 - Fresh session: initialize result and tools/list count = 14.
 - One valid call each: state read/write, plan, gate, handoff.
 - Restart in the same workspace; state and memory still readable.
