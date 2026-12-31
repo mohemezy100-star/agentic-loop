@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 — gate evidence schema 2 (breaking).
+## 0.4.0 — Unreleased — gate evidence schema 2 (breaking).
 
 - `agentic_gate` requires `"schema_version":2`; missing,
   version 1 (pre-0.4.0 unversioned), and unknown versions

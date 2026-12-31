@@ -178,3 +178,24 @@ fn printed_config_matches_install_guides() {
         );
     }
 }
+
+#[test]
+fn release_doc_names_current_candidate_and_unreleased_changelog() {
+    let release = include_str!("../docs/RELEASE.md").replace("\r\n", "\n");
+    let title = release.lines().next().expect("release title");
+    assert!(title.contains("0.4.0"), "title names 0.4.0: {title}");
+    assert!(!title.contains("0.3.2"), "title not 0.3.2: {title}");
+    assert!(
+        release.contains("## Historical record: 0.3.2"),
+        "0.3.2 section labeled historical"
+    );
+    let changelog = include_str!("../CHANGELOG.md").replace("\r\n", "\n");
+    let heading = changelog
+        .lines()
+        .find(|l| l.starts_with("## 0.4.0"))
+        .expect("0.4.0 changelog heading");
+    assert!(
+        heading.contains("Unreleased"),
+        "0.4.0 marked Unreleased: {heading}"
+    );
+}

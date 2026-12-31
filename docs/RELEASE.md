@@ -1,6 +1,19 @@
-# Release candidate 0.3.2 Host-Only — not tagged or published
+# Release candidate 0.4.0 alpha — not tagged or published
 
-Current version: 0.4.0 (gate evidence schema 2). Historical 0.3.2 record below.
+Current version: 0.4.0 (gate evidence schema 2).
+
+## Current release status (0.4.0 alpha)
+
+- GO ALPHA: evidence exists for a 0.4.0 alpha (pre-1.0,
+  source-only) release.
+- Merge and tag are paused by owner decision while problem
+  fixes F1 to F5 are completed. No release date is set yet.
+- 5-host stable release: NO-GO.
+- Codex, Claude Code, DeepSeek, and Qoder remain UNVERIFIED.
+- generic-MCP: VERIFIED for stdio transport only
+  (evidence: tests/conformance.rs).
+
+## Historical record: 0.3.2 Host-Only — not tagged or published
 
 Candidate `5e95cc073a51b72c7e64e2262ae5c6073cb500e4` clean-clone
 verified, 63 tests, package 62 files, Linux x86_64 only.
