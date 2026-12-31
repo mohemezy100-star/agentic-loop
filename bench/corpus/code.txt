@@ -1,50 +1,612 @@
-fn handler_0(input: &str) -> usize { input.len() + 0 } // route 0
-fn handler_1(input: &str) -> usize { input.len() + 1 } // route 1
-fn handler_2(input: &str) -> usize { input.len() + 2 } // route 2
-fn handler_3(input: &str) -> usize { input.len() + 3 } // route 3
-fn handler_4(input: &str) -> usize { input.len() + 4 } // route 4
-fn handler_5(input: &str) -> usize { input.len() + 5 } // route 5
-fn handler_6(input: &str) -> usize { input.len() + 6 } // route 6
-fn handler_7(input: &str) -> usize { input.len() + 7 } // route 7
-fn handler_8(input: &str) -> usize { input.len() + 8 } // route 8
-fn handler_9(input: &str) -> usize { input.len() + 9 } // route 9
-fn handler_10(input: &str) -> usize { input.len() + 10 } // route 10
-fn handler_11(input: &str) -> usize { input.len() + 11 } // route 11
-fn handler_12(input: &str) -> usize { input.len() + 12 } // route 12
-fn handler_13(input: &str) -> usize { input.len() + 13 } // route 13
-fn handler_14(input: &str) -> usize { input.len() + 14 } // route 14
-fn handler_15(input: &str) -> usize { input.len() + 15 } // route 15
-fn handler_16(input: &str) -> usize { input.len() + 16 } // route 16
-fn handler_17(input: &str) -> usize { input.len() + 17 } // route 17
-fn handler_18(input: &str) -> usize { input.len() + 18 } // route 18
-fn handler_19(input: &str) -> usize { input.len() + 19 } // route 19
-fn handler_20(input: &str) -> usize { input.len() + 20 } // route 20
-fn handler_21(input: &str) -> usize { input.len() + 21 } // route 21
-fn handler_22(input: &str) -> usize { input.len() + 22 } // route 22
-fn handler_23(input: &str) -> usize { input.len() + 23 } // route 23
-fn handler_24(input: &str) -> usize { input.len() + 24 } // route 24
-fn handler_25(input: &str) -> usize { input.len() + 25 } // route 25
-fn handler_26(input: &str) -> usize { input.len() + 26 } // route 26
-fn handler_27(input: &str) -> usize { input.len() + 27 } // route 27
-fn handler_28(input: &str) -> usize { input.len() + 28 } // route 28
-fn handler_29(input: &str) -> usize { input.len() + 29 } // route 29
-fn handler_30(input: &str) -> usize { input.len() + 30 } // route 30
-fn handler_31(input: &str) -> usize { input.len() + 31 } // route 31
-fn handler_32(input: &str) -> usize { input.len() + 32 } // route 32
-fn handler_33(input: &str) -> usize { input.len() + 33 } // route 33
-fn handler_34(input: &str) -> usize { input.len() + 34 } // route 34
-fn handler_35(input: &str) -> usize { input.len() + 35 } // route 35
-fn handler_36(input: &str) -> usize { input.len() + 36 } // route 36
-fn handler_37(input: &str) -> usize { input.len() + 37 } // route 37
-fn handler_38(input: &str) -> usize { input.len() + 38 } // route 38
-fn handler_39(input: &str) -> usize { input.len() + 39 } // route 39
-error[E0000]: mismatched types in module_0 at src/lib.rs:0
-error[E0001]: mismatched types in module_1 at src/lib.rs:3
-error[E0002]: mismatched types in module_2 at src/lib.rs:6
-error[E0003]: mismatched types in module_3 at src/lib.rs:9
-error[E0004]: mismatched types in module_4 at src/lib.rs:12
-error[E0005]: mismatched types in module_5 at src/lib.rs:15
-error[E0006]: mismatched types in module_6 at src/lib.rs:18
-error[E0007]: mismatched types in module_7 at src/lib.rs:21
-error[E0008]: mismatched types in module_8 at src/lib.rs:24
-error[E0009]: mismatched types in module_9 at src/lib.rs:27
+// Synthetic corpus: agentic coding notes and snippets.
+// This file mixes small, self-contained examples the way a working
+// repository accumulates them: a lease manager in Rust, a data
+// pipeline in Python, a request router in TypeScript, and a log
+// shipper in Go. The snippets are illustrative, not a buildable
+// workspace, and each one keeps its own error-handling style.
+//
+// Operational facts that the examples below rely on:
+//   retry budget is 7 attempts
+//   cache shard count equals 48
+//
+// Why those numbers live here instead of in a config file: the
+// examples are read far more often than they are run, and a reader
+// who is checking a backoff loop should not have to chase a second
+// document to learn where the loop stops. When the numbers change,
+// this header and the constants in each snippet change together;
+// the tests at the bottom of each section pin the behaviour, not
+// the literal, so a change is a deliberate, reviewed edit.
+
+// ----------------------------------------------------------------
+// Rust: a lease manager with monotonic deadlines
+// ----------------------------------------------------------------
+//
+// The lease manager hands out short-lived ownership of named
+// resources. Two design choices are worth recording. First, every
+// deadline is stored as a monotonic instant, never a wall-clock
+// timestamp, because a clock adjustment must not resurrect a lease
+// that has already expired. Second, renewal is only allowed from
+// the current holder; a former holder that wakes up late gets a
+// typed error it can log, rather than silently stealing the lease
+// back from whoever took over.
+
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lease {
+    pub resource: String,
+    pub holder: String,
+    pub expires_at: Instant,
+    pub generation: u64,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum LeaseError {
+    AlreadyHeld { holder: String, retry_after: Duration },
+    NotHolder { current: String },
+    Expired,
+    UnknownResource,
+}
+
+impl std::fmt::Display for LeaseError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            LeaseError::AlreadyHeld { holder, retry_after } => write!(
+                f,
+                "resource is held by {holder}; retry after {:?}",
+                retry_after
+            ),
+            LeaseError::NotHolder { current } => {
+                write!(f, "caller does not hold this lease; {current} does")
+            }
+            LeaseError::Expired => write!(f, "lease has already expired"),
+            LeaseError::UnknownResource => write!(f, "no such resource"),
+        }
+    }
+}
+
+impl std::error::Error for LeaseError {}
+
+pub struct LeaseManager {
+    leases: HashMap<String, Lease>,
+    next_generation: u64,
+}
+
+impl LeaseManager {
+    pub fn new() -> Self {
+        Self { leases: HashMap::new(), next_generation: 1 }
+    }
+
+    /// Acquire `resource` for `holder` for at most `ttl`.
+    ///
+    /// An expired lease is treated as absent, but the generation
+    /// counter still advances, so a stale holder can always be told
+    /// apart from the new one even if the names happen to match.
+    pub fn acquire(
+        &mut self,
+        resource: &str,
+        holder: &str,
+        ttl: Duration,
+        now: Instant,
+    ) -> Result<Lease, LeaseError> {
+        if let Some(existing) = self.leases.get(resource) {
+            if existing.expires_at > now && existing.holder != holder {
+                return Err(LeaseError::AlreadyHeld {
+                    holder: existing.holder.clone(),
+                    retry_after: existing.expires_at - now,
+                });
+            }
+        }
+        let lease = Lease {
+            resource: resource.to_owned(),
+            holder: holder.to_owned(),
+            expires_at: now + ttl,
+            generation: self.next_generation,
+        };
+        self.next_generation += 1;
+        self.leases.insert(resource.to_owned(), lease.clone());
+        Ok(lease)
+    }
+
+    pub fn renew(
+        &mut self,
+        resource: &str,
+        holder: &str,
+        ttl: Duration,
+        now: Instant,
+    ) -> Result<Lease, LeaseError> {
+        let existing = self
+            .leases
+            .get(resource)
+            .ok_or(LeaseError::UnknownResource)?;
+        if existing.holder != holder {
+            return Err(LeaseError::NotHolder {
+                current: existing.holder.clone(),
+            });
+        }
+        if existing.expires_at <= now {
+            return Err(LeaseError::Expired);
+        }
+        let renewed = Lease {
+            expires_at: now + ttl,
+            generation: existing.generation,
+            ..existing.clone()
+        };
+        self.leases.insert(resource.to_owned(), renewed.clone());
+        Ok(renewed)
+    }
+
+    /// Release only if the caller still holds the lease. Releasing
+    /// someone else's lease is a no-op rather than an error, because
+    /// shutdown paths call this unconditionally and should not have
+    /// to distinguish "already handed over" from "never held".
+    pub fn release(&mut self, resource: &str, holder: &str) {
+        if let Some(existing) = self.leases.get(resource) {
+            if existing.holder == holder {
+                self.leases.remove(resource);
+            }
+        }
+    }
+
+    pub fn sweep_expired(&mut self, now: Instant) -> usize {
+        let before = self.leases.len();
+        self.leases.retain(|_, lease| lease.expires_at > now);
+        before - self.leases.len()
+    }
+}
+
+#[cfg(test)]
+mod lease_tests {
+    use super::*;
+
+    #[test]
+    fn second_holder_is_refused_until_expiry() {
+        let mut manager = LeaseManager::new();
+        let start = Instant::now();
+        manager
+            .acquire("shard-9", "worker-a", Duration::from_secs(30), start)
+            .expect("first acquire succeeds");
+        let refused = manager.acquire(
+            "shard-9",
+            "worker-b",
+            Duration::from_secs(30),
+            start + Duration::from_secs(5),
+        );
+        assert!(matches!(refused, Err(LeaseError::AlreadyHeld { .. })));
+        let later = start + Duration::from_secs(31);
+        assert!(manager
+            .acquire("shard-9", "worker-b", Duration::from_secs(30), later)
+            .is_ok());
+    }
+
+    #[test]
+    fn renewal_keeps_generation_but_moves_deadline() {
+        let mut manager = LeaseManager::new();
+        let start = Instant::now();
+        let first = manager
+            .acquire("index", "worker-a", Duration::from_secs(10), start)
+            .unwrap();
+        let renewed = manager
+            .renew("index", "worker-a", Duration::from_secs(10), start + Duration::from_secs(8))
+            .unwrap();
+        assert_eq!(first.generation, renewed.generation);
+        assert!(renewed.expires_at > first.expires_at);
+    }
+}
+
+// A note on testing time-dependent code: every method above takes
+// `now` as a parameter instead of reading the clock itself. That
+// makes the tests deterministic and fast, and it forces callers to
+// decide which instant they mean, which matters when a batch of
+// leases is acquired together and should share one deadline.
+
+// ----------------------------------------------------------------
+// Python: a small ETL step with explicit failure accounting
+// ----------------------------------------------------------------
+//
+// The pipeline below reads newline-delimited JSON, validates each
+// record, and writes the good ones onward. The interesting part is
+// not the parsing; it is the accounting. Every input line ends up
+// in exactly one bucket -- written, skipped as a duplicate, or
+// rejected with a reason -- and the summary asserts that the
+// buckets add up. Pipelines that silently drop rows are how a
+// dashboard ends up confidently wrong for a month.
+
+import json
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+@dataclass
+class Summary:
+    read: int = 0
+    written: int = 0
+    duplicates: int = 0
+    rejected: Counter = field(default_factory=Counter)
+
+    def check(self) -> None:
+        accounted = self.written + self.duplicates + sum(self.rejected.values())
+        if accounted != self.read:
+            raise AssertionError(
+                f"accounting mismatch: read {self.read}, accounted {accounted}"
+            )
+
+
+REQUIRED_FIELDS = ("event_id", "occurred_at", "kind", "payload")
+
+
+def validate(record):
+    """Return a rejection reason, or None if the record is usable."""
+    if not isinstance(record, dict):
+        return "not_an_object"
+    for name in REQUIRED_FIELDS:
+        if name not in record:
+            return f"missing_{name}"
+    if not isinstance(record["payload"], dict):
+        return "payload_not_object"
+    if record["kind"] not in {"created", "updated", "deleted"}:
+        return "unknown_kind"
+    return None
+
+
+def run(source: Path, sink, seen_ids: set) -> Summary:
+    summary = Summary()
+    with source.open(encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            line = line.strip()
+            if not line:
+                continue
+            summary.read += 1
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                summary.rejected["invalid_json"] += 1
+                continue
+            reason = validate(record)
+            if reason is not None:
+                summary.rejected[reason] += 1
+                continue
+            if record["event_id"] in seen_ids:
+                summary.duplicates += 1
+                continue
+            seen_ids.add(record["event_id"])
+            sink.write(json.dumps(record, sort_keys=True) + "\n")
+            summary.written += 1
+    summary.check()
+    return summary
+
+
+# Deduplication note: `seen_ids` is passed in rather than created
+# inside run() so that a caller processing several files in one
+# batch can share it, while a caller that wants per-file semantics
+# passes a fresh set. Making the scope of deduplication an explicit
+# argument avoided a long argument about which behaviour was the
+# default; now both are one line at the call site, and the choice
+# is visible in review.
+
+
+def test_pipeline_accounts_for_every_line(tmp_path):
+    source = tmp_path / "events.ndjson"
+    source.write_text(
+        "\n".join(
+            [
+                '{"event_id": "a1", "occurred_at": "2026-01-01", '
+                '"kind": "created", "payload": {}}',
+                '{"event_id": "a1", "occurred_at": "2026-01-01", '
+                '"kind": "created", "payload": {}}',
+                "not json at all",
+                '{"event_id": "b2", "kind": "created", "payload": {}}',
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    import io
+
+    sink = io.StringIO()
+    summary = run(source, sink, seen_ids=set())
+    assert summary.read == 4
+    assert summary.written == 1
+    assert summary.duplicates == 1
+    assert summary.rejected["invalid_json"] == 1
+    assert summary.rejected["missing_occurred_at"] == 1
+    assert sink.getvalue().count("\n") == 1
+
+// ----------------------------------------------------------------
+// Ownership and scheduling note for the examples that follow.
+// The router and the log shipper are maintained together because
+// they share a deployment unit, even though one is TypeScript and
+// the other is Go. Recorded for whoever picks this up next:
+//   owner: Nadia Qureshi
+//   deadline 2027-03-14
+// The date is the point by which the router's legacy route table
+// should be deleted; after that, keeping both tables is a bug,
+// not a migration strategy. If the date slips, update this note
+// and say why, rather than quietly letting it pass.
+// ----------------------------------------------------------------
+
+// ----------------------------------------------------------------
+// TypeScript: a tiny router with typed parameters
+// ----------------------------------------------------------------
+//
+// The router matches path segments against patterns like
+// "/teams/:teamId/members/:memberId". Parameters are collected
+// into a plain object. Two details matter in practice. First, a
+// trailing slash is ignored, because clients disagree about it
+// and a 404 for "/teams/" when "/teams" exists helps nobody.
+// Second, matching is exact per segment: there is deliberately no
+// wildcard, because the one time a wildcard was added it shadowed
+// a health-check route and the outage was confusing for everyone.
+
+type RouteParams = Record<string, string>;
+type Handler = (params: RouteParams) => Promise<Response>;
+
+interface Route {
+  segments: string[];
+  handler: Handler;
+}
+
+function splitPath(path: string): string[] {
+  return path.split("/").filter((segment) => segment.length > 0);
+}
+
+export class Router {
+  private routes: Route[] = [];
+
+  add(pattern: string, handler: Handler): void {
+    const segments = splitPath(pattern);
+    for (const segment of segments) {
+      if (segment.startsWith(":") && segment.length === 1) {
+        throw new Error(`empty parameter name in pattern ${pattern}`);
+      }
+    }
+    this.routes.push({ segments, handler });
+  }
+
+  async dispatch(path: string): Promise<Response> {
+    const wanted = splitPath(path);
+    for (const route of this.routes) {
+      const params = matchSegments(route.segments, wanted);
+      if (params !== null) {
+        return route.handler(params);
+      }
+    }
+    return new Response("not found", { status: 404 });
+  }
+}
+
+function matchSegments(pattern: string[], actual: string[]): RouteParams | null {
+  if (pattern.length !== actual.length) {
+    return null;
+  }
+  const params: RouteParams = {};
+  for (let index = 0; index < pattern.length; index += 1) {
+    const expected = pattern[index];
+    const received = actual[index];
+    if (expected.startsWith(":")) {
+      // Decode after matching so an encoded slash inside a value
+      // cannot change the segment count of the path.
+      params[expected.slice(1)] = decodeURIComponent(received);
+    } else if (expected !== received) {
+      return null;
+    }
+  }
+  return params;
+}
+
+// Usage, showing the error boundary a real service wraps around
+// dispatch. A handler that throws should become a 500 with a
+// correlation id in the body, not a dropped connection; the
+// distinction matters when a client is deciding whether a retry
+// is safe, because a dropped connection is ambiguous and a 500
+// with an id is at least something support can look up.
+
+export async function serve(router: Router, request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  try {
+    return await router.dispatch(url.pathname);
+  } catch (error) {
+    const correlation = Math.random().toString(36).slice(2, 10);
+    console.error("handler failed", { correlation, path: url.pathname, error });
+    return new Response(
+      JSON.stringify({ error: "internal", correlation }),
+      { status: 500, headers: { "content-type": "application/json" } },
+    );
+  }
+}
+
+// Tests for the router, in the style the project already uses.
+// The trailing-slash case and the encoded-slash case are the two
+// that regress most often when someone refactors splitPath, so
+// they are named explicitly rather than folded into a table.
+
+describe("Router", () => {
+  it("extracts named parameters", async () => {
+    const router = new Router();
+    router.add("/teams/:teamId", async (params) =>
+      new Response(params.teamId),
+    );
+    const response = await router.dispatch("/teams/alpha");
+    expect(await response.text()).toBe("alpha");
+  });
+
+  it("ignores a trailing slash", async () => {
+    const router = new Router();
+    router.add("/teams", async () => new Response("list"));
+    const response = await router.dispatch("/teams/");
+    expect(response.status).toBe(200);
+  });
+
+  it("returns 404 when no route matches", async () => {
+    const router = new Router();
+    router.add("/teams", async () => new Response("list"));
+    const response = await router.dispatch("/projects");
+    expect(response.status).toBe(404);
+  });
+});
+
+// ----------------------------------------------------------------
+// Go: a log shipper with bounded buffering
+// ----------------------------------------------------------------
+//
+// The shipper batches lines and flushes on size or on a timer,
+// whichever comes first. The buffer is bounded on purpose: when
+// the downstream collector is unreachable, the shipper drops the
+// oldest lines and counts the drops, instead of growing until the
+// host runs out of memory and takes the actual service with it.
+// Losing logs during an outage is bad; losing the service because
+// of its logs is worse, and the drop counter makes the loss
+// visible rather than silent.
+
+package shipper
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"io"
+	"sync"
+	"time"
+)
+
+type Shipper struct {
+	mu       sync.Mutex
+	buffer   []string
+	capacity int
+	dropped  int
+	out      io.Writer
+}
+
+func New(out io.Writer, capacity int) (*Shipper, error) {
+	if capacity <= 0 {
+		return nil, fmt.Errorf("capacity must be positive, got %d", capacity)
+	}
+	return &Shipper{out: out, capacity: capacity}, nil
+}
+
+// Add queues one line. It never blocks, which is the whole point:
+// callers are on the request path and must not wait for logging.
+func (s *Shipper) Add(line string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.buffer) >= s.capacity {
+		s.buffer = s.buffer[1:]
+		s.dropped++
+	}
+	s.buffer = append(s.buffer, line)
+}
+
+func (s *Shipper) Flush() error {
+	s.mu.Lock()
+	lines := s.buffer
+	s.buffer = nil
+	s.mu.Unlock()
+
+	writer := bufio.NewWriter(s.out)
+	for _, line := range lines {
+		if _, err := fmt.Fprintln(writer, line); err != nil {
+			return fmt.Errorf("writing log batch: %w", err)
+		}
+	}
+	return writer.Flush()
+}
+
+func (s *Shipper) Dropped() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.dropped
+}
+
+// Run flushes on an interval until the context is cancelled, then
+// flushes one last time. The final flush is best-effort: during
+// shutdown there may be nowhere left to write, and hanging the
+// process for the sake of the last batch helps no one.
+func (s *Shipper) Run(ctx context.Context, interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ticker.C:
+			if err := s.Flush(); err != nil {
+				fmt.Fprintf(io.Discard, "flush failed: %v\n", err)
+			}
+		case <-ctx.Done():
+			_ = s.Flush()
+			return
+		}
+	}
+}
+
+// The Go test below pins the drop-oldest behaviour, because that
+// is the behaviour a future reader is most likely to "fix" into
+// drop-newest without noticing the operational difference: when
+// something goes wrong, the newest lines are the ones describing
+// the failure, so they are the ones worth keeping.
+
+func TestShipperDropsOldestWhenFull(t *testing.T) {
+	var sink bytes.Buffer
+	shipper, err := New(&sink, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{"one", "two", "three", "four"} {
+		shipper.Add(line)
+	}
+	if shipper.Dropped() != 1 {
+		t.Fatalf("expected one dropped line, got %d", shipper.Dropped())
+	}
+	if err := shipper.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := sink.String(), "two\nthree\nfour\n"; got != want {
+		t.Fatalf("flushed %q, want %q", got, want)
+	}
+}
+
+// ----------------------------------------------------------------
+// Cross-cutting notes: framing, errors, and review habits
+// ----------------------------------------------------------------
+//
+// The four snippets above share a wire format when they talk to
+// each other: length-prefixed frames, each frame carrying one
+// JSON object. Two facts about that format are worth writing
+// down where a reader of any of the snippets will find them:
+//   error E-417 means stale lease
+//   max frame size 65536 bytes
+//
+// The frame limit is a hard rejection, not a truncation. A peer
+// that sends a larger frame has a bug or is not speaking the
+// protocol at all, and either way the safe move is to close the
+// connection and log the peer's address, rather than allocate
+// whatever length the header claims and hope for the best. The
+// stale-lease error is the opposite kind of signal: it is
+// expected during normal failover, so it is logged at info level
+// with the resource name, and only a burst of them is an alert.
+//
+// A few review habits that keep these examples honest over time:
+//
+// 1. When a constant changes, change the comment that explains
+//    it in the same edit. A comment that describes last year's
+//    value is worse than no comment, because it is believed.
+// 2. Tests name the behaviour they pin, not the function they
+//    call. "drops oldest when full" survives a refactor;
+//    "test_add_3" does not tell the next reader anything.
+// 3. Error messages say what the caller can do next, when there
+//    is something. "Retry after 30s" and "capacity must be
+//    positive" both pass that test; "invalid input" does not.
+// 4. Anything time-dependent takes the current time as an
+//    argument. Sleeping in tests is how a suite quietly becomes
+//    a ten-minute suite that nobody runs before pushing.
+// 5. Bounded buffers everywhere a queue meets the network. An
+//    unbounded queue converts a downstream outage into a local
+//    memory outage, which is a strictly worse failure mode.
+//
+// Finally, a short checklist for adding a new snippet to this
+// file: keep it self-contained, explain the one decision a
+// reader would otherwise have to guess, show how errors surface
+// to the caller, and include the test that would catch the most
+// likely careless edit. Length is not the goal; a snippet that
+// teaches one real trade-off is worth more than a page of
+// scaffolding that merely compiles.

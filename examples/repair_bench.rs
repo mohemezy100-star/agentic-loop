@@ -77,8 +77,19 @@ fn main() {
     println!("token_estimator=ceil(chars/4) estimated internal, not external tokenizers");
     let manifest =
         std::fs::read_to_string(root.join("bench/corpus/MANIFEST.txt")).expect("manifest");
+    let facts_text = std::fs::read_to_string(root.join("bench/corpus/FACTS.txt")).expect("facts");
+    let mut facts: Vec<(&str, &str)> = Vec::new();
+    for row in facts_text.lines() {
+        if row.starts_with('#') || row.is_empty() {
+            continue;
+        }
+        let (category, fact) = row.split_once('\t').expect("fact row");
+        facts.push((category, fact));
+    }
+    println!("corpus=synthetic estimated_internal_tokens=true fact_retention=verbatim_substring");
     let (mut total_in, mut total_out, mut total_in_tok, mut total_out_tok) = (0, 0, 0u64, 0u64);
-    for row in manifest.lines() {
+    let (mut total_retained, mut total_facts) = (0usize, 0usize);
+    for row in manifest.lines().filter(|row| !row.starts_with('#')) {
         let fields: Vec<&str> = row.split_whitespace().collect();
         let (name, category) = (fields[0], fields[1]);
         let bytes = std::fs::read(root.join("bench/corpus").join(name)).expect("corpus file");
@@ -90,11 +101,23 @@ fn main() {
         let compressed = compress_to_percent(&redacted, 35);
         let in_tok = estimate_tokens(&redacted);
         let out_tok = estimate_tokens(&compressed.text);
+        let category_facts: Vec<&str> = facts
+            .iter()
+            .filter(|(fact_category, _)| *fact_category == category)
+            .map(|(_, fact)| *fact)
+            .collect();
+        let retained = category_facts
+            .iter()
+            .filter(|fact| compressed.text.contains(**fact))
+            .count();
+        total_retained += retained;
+        total_facts += category_facts.len();
         println!(
-            "category={category} file={name} input_bytes={} input_tokens_est={in_tok} output_bytes={} output_tokens_est={out_tok} ratio={:.4}",
+            "category={category} file={name} input_bytes={} input_tokens_est={in_tok} output_bytes={} output_tokens_est={out_tok} ratio={:.4} facts_retained={retained} facts_total={}",
             redacted.len(),
             compressed.text.len(),
-            out_tok as f64 / in_tok.max(1) as f64
+            out_tok as f64 / in_tok.max(1) as f64,
+            category_facts.len()
         );
         total_in += redacted.len();
         total_out += compressed.text.len();
@@ -102,7 +125,7 @@ fn main() {
         total_out_tok += out_tok;
     }
     println!(
-        "total input_bytes={total_in} input_tokens_est={total_in_tok} output_bytes={total_out} output_tokens_est={total_out_tok} ratio={:.4}",
+        "total input_bytes={total_in} input_tokens_est={total_in_tok} output_bytes={total_out} output_tokens_est={total_out_tok} ratio={:.4} facts_retained={total_retained} facts_total={total_facts}",
         total_out_tok as f64 / total_in_tok.max(1) as f64
     );
     let dir = std::env::temp_dir().join(format!("agentic-bench-{}", std::process::id()));

@@ -276,22 +276,27 @@ by untrusted processes.
 ## Benchmarks (reproducible)
 
 Corpus: synthetic fixtures in `bench/corpus/` (code, logs,
-documentation, chat, English, Arabic), manifest with sha256 in
-`bench/corpus/MANIFEST.txt`. Token estimator: estimated
+documentation, chat, English, Arabic; corpus_version=2, at
+least 10 KiB per category, 140160 bytes total), manifest with
+sha256 in `bench/corpus/MANIFEST.txt`. Fact retention: six
+key facts per category in `bench/corpus/FACTS.txt`, checked
+verbatim in the compressed output; extractive compression can
+drop semantic facts, and the retained count is published as
+measured, not tuned. Token estimator: estimated
 internal tokens = ceil(chars/4), counting Unicode characters,
 not bytes; Arabic UTF-8 bytes are therefore not overcounted,
 but the estimate is not comparable to external tokenizers.
 Production path: redact, then compress to 35%.
 
-| Category | Input bytes | Input tokens (est.) | Output bytes | Output tokens (est.) | Ratio |
-|---|---:|---:|---:|---:|---:|
-| code | 3326 | 832 | 1057 | 265 | 0.3185 |
-| logs | 4180 | 1045 | 1357 | 340 | 0.3254 |
-| documentation | 3299 | 825 | 1078 | 270 | 0.3273 |
-| chat | 1990 | 498 | 639 | 160 | 0.3213 |
-| english | 2960 | 740 | 881 | 221 | 0.2986 |
-| arabic | 4480 | 633 | 1479 | 208 | 0.3286 |
-| total | 20235 | 4573 | 6491 | 1464 | 0.3201 |
+| Category | Input bytes | Input tokens (est.) | Output bytes | Output tokens (est.) | Ratio | Facts retained |
+|---|---:|---:|---:|---:|---:|---:|
+| code | 21746 | 5437 | 7034 | 1759 | 0.3235 | 6/6 |
+| logs | 30718 | 7680 | 10329 | 2583 | 0.3363 | 3/6 |
+| documentation | 27323 | 6831 | 8928 | 2232 | 0.3267 | 5/6 |
+| chat | 23472 | 5868 | 7863 | 1966 | 0.3350 | 5/6 |
+| english | 17778 | 4445 | 5736 | 1434 | 0.3226 | 4/6 |
+| arabic | 19123 | 2645 | 6207 | 859 | 0.3248 | 5/6 |
+| total | 140160 | 32906 | 46097 | 10833 | 0.3292 | 28/36 |
 
 Reproduce exactly:
 
@@ -299,6 +304,15 @@ Reproduce exactly:
 cargo build --release
 cargo run --release --example repair_bench -- ./target/release/agentic-loop
 ```
+
+Superseded historical synthetic-corpus result (corpus_version
+1): 20235 input bytes, 4573 estimated internal tokens in,
+6491 output bytes, 1464 estimated internal tokens out, ratio
+0.3201, no fact-retention measurement. The larger
+corpus_version=2 ratio 0.3292 is worse (higher) than 0.3201;
+fact retention is newly measured at 28/36 and has no previous
+baseline. All numbers above are synthetic-corpus measurements
+with estimated internal tokens.
 
 Startup timing is machine-specific and not a headline claim;
 the benchmark prints median/min/max over 21 runs (3 warmup)

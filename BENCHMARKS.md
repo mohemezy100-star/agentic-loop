@@ -1,4 +1,42 @@
-# Benchmarks — historical (0.3.2, old repo-file corpus)
+# Benchmarks — current synthetic corpus (corpus_version=2)
+
+Synthetic original corpus in `bench/corpus/` (code, logs,
+documentation, chat, English, Arabic), at least 10 KiB per
+category, 140160 bytes total, manifest with sha256 in
+`bench/corpus/MANIFEST.txt`. Production path: redact (zero
+redactions in this corpus), then compress to 35%. Token
+estimator: estimated internal tokens = ceil(chars/4), not
+external tokenizers. Fact retention: six key facts per
+category in `bench/corpus/FACTS.txt`, checked verbatim in
+compressed output; extractive compression can drop semantic
+facts, published as measured, not tuned.
+
+| Category | Input bytes | Input tokens (est.) | Output bytes | Output tokens (est.) | Ratio | Facts retained |
+|---|---:|---:|---:|---:|---:|---:|
+| code | 21746 | 5437 | 7034 | 1759 | 0.3235 | 6/6 |
+| logs | 30718 | 7680 | 10329 | 2583 | 0.3363 | 3/6 |
+| documentation | 27323 | 6831 | 8928 | 2232 | 0.3267 | 5/6 |
+| chat | 23472 | 5868 | 7863 | 1966 | 0.3350 | 5/6 |
+| english | 17778 | 4445 | 5736 | 1434 | 0.3226 | 4/6 |
+| arabic | 19123 | 2645 | 6207 | 859 | 0.3248 | 5/6 |
+| total | 140160 | 32906 | 46097 | 10833 | 0.3292 | 28/36 |
+
+Superseded historical synthetic-corpus result
+(corpus_version 1): 20235 input bytes, 4573 estimated
+internal tokens in, 6491 output bytes, 1464 estimated
+internal tokens out, ratio 0.3201, no fact-retention
+measurement. Corpus_version=2 ratio 0.3292 is worse (higher)
+by 0.0091; fact retention 28/36 is newly measured with no
+previous baseline. Every number here is a synthetic-corpus
+measurement with estimated internal tokens.
+
+Reproduce: `cargo build --release` then
+`cargo run --release --example repair_bench -- ./target/release/agentic-loop`.
+Startup timing printed by the benchmark is machine-specific.
+
+---
+
+# Benchmarks — superseded historical (0.3.2, old repo-file corpus)
 
 Historical claim with old methodology; superseded by the
 reproducible synthetic corpus in bench/corpus and the README
